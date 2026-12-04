@@ -162,7 +162,16 @@ public class ScriptedSmp implements ModInitializer {
         return g;
     }
 
-    @Override
+    /** Runs a command string as the given source (works across Yarn versions via Brigadier). */
+    static void runCommand(MinecraftServer server, ServerCommandSource src, String cmd) {
+        try {
+            server.getCommandManager().getDispatcher().execute(cmd, src);
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            src.sendError(Text.literal(e.getMessage()));
+        }
+    }
+
+    @java.lang.Override
     public void onInitialize() {
         load();
         CommandRegistrationCallback.EVENT.register((d, reg, env) -> register(d));
@@ -246,7 +255,7 @@ public class ScriptedSmp implements ModInitializer {
             if (kit == null || kit.isEmpty()) return ActionResult.PASS;
             MinecraftServer server = sp.getEntityWorld().getServer();
             ServerCommandSource src = sp.getCommandSource(sp.getEntityWorld());
-            server.getCommandManager().executeWithPrefix(src, "vexbot team antagonists mass-spawn 25 " + kit);
+            runCommand(server, src, "vexbot team antagonists mass-spawn 25 " + kit);
             return ActionResult.PASS; // horn still plays
         });
     }
@@ -384,7 +393,7 @@ public class ScriptedSmp implements ModInitializer {
                     int amount = IntegerArgumentType.getInteger(ctx, "amount");
                     ServerCommandSource src = ctx.getSource();
                     // ~ ~ ~ = where the person running the command is standing
-                    src.getServer().getCommandManager().executeWithPrefix(src, "vexbot nullportalspawn ~ ~ ~ " + amount);
+                    runCommand(src.getServer(), src, "vexbot nullportalspawn ~ ~ ~ " + amount);
                     return 1;
                 })))
 
@@ -425,7 +434,7 @@ public class ScriptedSmp implements ModInitializer {
                         String give = "give " + realName(p) + " minecraft:goat_horn[minecraft:instrument=\"minecraft:" + horn
                                 + "_goat_horn\",minecraft:custom_data={" + KIT_KEY + ":\"" + kit + "\"}]";
                         MinecraftServer s = ctx.getSource().getServer();
-                        s.getCommandManager().executeWithPrefix(s.getCommandSource(), give);
+                        runCommand(s, s.getCommandSource(), give);
                         return 1;
                     }))))));
     }
