@@ -1,9 +1,8 @@
-
 name: paper
 on:
   push:
     branches: [main]
-    paths: ['PSmp.java', 'PManhunt.java', 'PSpleef.java', '.github/workflows/paper.yml']
+    paths: ['src/main/java/com/scriptedsmp/PSmp.java', 'src/main/java/com/scriptedsmp/PManhunt.java', 'src/main/java/com/scriptedsmp/PSpleef.java', '.github/workflows/paper.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -19,7 +18,7 @@ jobs:
       - name: Assemble project
         run: |
           mkdir -p /tmp/p/src/main/java/com/scriptedsmp/paper /tmp/p/src/main/resources
-          cp PSmp.java PManhunt.java PSpleef.java /tmp/p/src/main/java/com/scriptedsmp/paper/
+          for f in PSmp PManhunt PSpleef; do cp src/main/java/com/scriptedsmp/$f.java /tmp/p/src/main/java/com/scriptedsmp/paper/; done
           cat > /tmp/p/settings.gradle <<'EOT'
           rootProject.name = 'scriptedsmp-paper'
           EOT
