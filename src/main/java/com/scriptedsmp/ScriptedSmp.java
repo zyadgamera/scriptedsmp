@@ -334,6 +334,8 @@ public class ScriptedSmp implements ModInitializer {
     @java.lang.Override
     public void onInitialize() {
         load();
+        Manhunt.init();
+        Spleef.init();
         CommandRegistrationCallback.EVENT.register((d, reg, env) -> register(d));
 
         // Immortality. Fabric runs ALLOW_DEATH *before* vanilla checks for a totem, so if we always
@@ -617,9 +619,9 @@ public class ScriptedSmp implements ModInitializer {
                         int amp = level - 1;
                         p.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, ticks, amp));
                         p.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, ticks, amp));
-                        p.addStatusEffect(new StatusEffectInstance(StatusEffects.FIRE_RESISTANCE, ticks, amp));
+                        p.addStatusEffect(new StatusEffectInstance(StatusEffects.FIRE_RESISTANCE, ticks, 0));
                         ctx.getSource().sendFeedback(() -> Text.literal("Gave " + p.getName().getString()
-                                + " Strength, Speed and Fire Resistance " + level + " for " + minutes + " min"), true);
+                                + " Strength " + level + ", Speed " + level + " and Fire Resistance (normal) for " + minutes + " min"), true);
                         return 1;
                     })))))
 
@@ -654,6 +656,9 @@ public class ScriptedSmp implements ModInitializer {
                             ctx.getSource().sendFeedback(() -> Text.literal("Gave " + p.getName().getString() + " a " + horn + " horn for kit " + kit), true);
                             return 1;
                         })))))
+
+            .then(Manhunt.command())
+            .then(Spleef.command())
 
             // ---------- stasis ----------
             .then(CommandManager.literal("stasis").then(CommandManager.argument("pos", BlockPosArgumentType.blockPos())
