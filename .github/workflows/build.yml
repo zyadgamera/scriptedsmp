@@ -1,5 +1,9 @@
 name: build
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -15,25 +19,37 @@ jobs:
         id: build
         continue-on-error: true
         run: gradle build --stacktrace --console=plain > build.log 2>&1
-      - name: Save log to buildlog branch
+      - name: Collect jar
+        run: |
+          mkdir -p dist
+          JAR=$(ls build/libs/*.jar 2>/dev/null | grep -v -- '-sources' | head -1)
+          [ -n "$JAR" ] && cp "$JAR" dist/ || true
+          ls dist > /dev/null
+      - name: Save log and jar to buildlog branch
         if: always()
         run: |
           cp build.log /tmp/build.log || true
-          cp build/libs/scriptedsmp-1.0.0.jar /tmp/scriptedsmp-1.0.0.jar || true
+          mkdir -p /tmp/dist && cp dist/*.jar /tmp/dist/ 2>/dev/null || true
           git config user.name github-actions
           git config user.email actions@users.noreply.github.com
           git checkout --orphan buildlog
           git rm -rf . -q || true
           cp /tmp/build.log build.log || echo "no log" > build.log
-          cp /tmp/scriptedsmp-1.0.0.jar . || true
-          git add build.log scriptedsmp-1.0.0.jar || git add build.log
+          cp /tmp/dist/*.jar . 2>/dev/null || true
+          git add build.log *.jar 2>/dev/null || git add build.log
           git commit -q -m "build log"
           git push -f origin buildlog
       - uses: actions/upload-artifact@v4
         if: steps.build.outcome == 'success'
         with:
           name: scriptedsmp-jar
-          path: build/libs/*.jar
+          path: dist/*.jar
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v') && steps.build.outcome == 'success'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.jar
+          body_path: RELEASE_NOTES.md
       - name: Fail if build failed
         if: steps.build.outcome == 'failure'
         run: exit 1

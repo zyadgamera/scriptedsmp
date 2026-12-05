@@ -10,6 +10,7 @@ import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -18,22 +19,37 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
 import net.minecraft.command.CommandSource;
+import net.minecraft.command.argument.BlockPosArgumentType;
+import net.minecraft.command.permission.PermissionPredicate;
 import net.minecraft.command.argument.EntityArgumentType;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.InstrumentComponent;
 import net.minecraft.component.type.NbtComponent;
+import net.minecraft.enchantment.Enchantments;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.item.Instrument;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.message.SentMessage;
 import net.minecraft.network.packet.s2c.play.PlayerListS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlayerRemoveS2CPacket;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
@@ -41,16 +57,21 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.state.property.Properties;
 import net.minecraft.text.Text;
 import net.minecraft.text.TranslatableTextContent;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 
 import java.lang.reflect.Type;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -131,6 +152,98 @@ public class ScriptedSmp implements ModInitializer {
     static final List<String> HORNS = List.of("ponder", "sing", "seek", "feel", "admire", "call", "yearn", "dream");
     static final String KIT_KEY = "scriptedsmp_kit";
 
+    static final String HORN_TEAM = "antagonists";
+    static final int HORN_AMOUNT = 25;
+
+    // ---- delayed tasks ----
+    static class Later { int ticks; Runnable run; }
+    static final List<Later> LATER = new ArrayList<>();
+    static void later(int ticks, Runnable r) { Later l = new Later(); l.ticks = ticks; l.run = r; LATER.add(l); }
+
+    // ---- stasis ----
+    public static class Stasis {
+        public String dim; public int x, y, z;
+        public String pearl;      // uuid of the pearl entity sitting in the chamber
+        public boolean ready;     // pearl loaded?
+    }
+    static final Map<String, Stasis> STASIS = new ConcurrentHashMap<>();
+    static final String STASIS_KEY = "scriptedsmp_stasis";
+    static String stasisKey(String dim, int x, int y, int z) { return dim + "|" + x + "|" + y + "|" + z; }
+    static Path stasisFile() { return FabricLoader.getInstance().getConfigDir().resolve("scriptedsmp-stasis.json"); }
+
+    /**
+     * Builds the chamber. (x,y,z) is where you arrive. Next to it (x+1) is a 8-deep shaft:
+     * trapdoor on top, 6 water, soul sand on the bottom (bubble column). A pressure plate sits at x+2.
+     */
+    static void buildChamber(ServerWorld w, BlockPos a) {
+        int x = a.getX(), y = a.getY(), z = a.getZ();
+        BlockState brick = Blocks.STONE_BRICKS.getDefaultState();
+        for (int dx = 0; dx <= 2; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -9; dy <= -2; dy++)
+            w.setBlockState(new BlockPos(x + dx, y + dy, z + dz), brick, Block.NOTIFY_ALL);
+        for (int dx = -1; dx <= 3; dx++) for (int dz = -1; dz <= 1; dz++)
+            w.setBlockState(new BlockPos(x + dx, y - 1, z + dz), brick, Block.NOTIFY_ALL);
+        // head room where you arrive
+        BlockState air = Blocks.AIR.getDefaultState();
+        for (int[] o : new int[][]{{0, 0}, {0, 1}, {1, 0}, {1, 1}, {2, 1}})
+            w.setBlockState(new BlockPos(x + o[0], y + o[1], z), air, Block.NOTIFY_ALL);
+        // shaft: soul sand first, then the water on top of it (starts the bubble column)
+        w.setBlockState(new BlockPos(x + 1, y - 8, z), Blocks.SOUL_SAND.getDefaultState(), Block.NOTIFY_ALL);
+        for (int dy = -7; dy <= -2; dy++)
+            w.setBlockState(new BlockPos(x + 1, y + dy, z), Blocks.WATER.getDefaultState(), Block.NOTIFY_ALL);
+        w.setBlockState(new BlockPos(x + 1, y - 1, z), Blocks.OAK_TRAPDOOR.getDefaultState(), Block.NOTIFY_ALL);
+        w.setBlockState(new BlockPos(x + 2, y, z), Blocks.STONE_PRESSURE_PLATE.getDefaultState(), Block.NOTIFY_ALL);
+    }
+
+    /** Flips the trapdoor and presses/releases the plate. */
+    static void flipChamber(ServerWorld w, BlockPos a, boolean open) {
+        BlockPos trap = a.add(1, -1, 0);
+        BlockState ts = w.getBlockState(trap);
+        if (ts.isOf(Blocks.OAK_TRAPDOOR)) {
+            w.setBlockState(trap, ts.with(Properties.OPEN, open), Block.NOTIFY_ALL);
+            w.playSound(null, trap.getX() + 0.5, trap.getY() + 0.5, trap.getZ() + 0.5,
+                    open ? SoundEvents.BLOCK_WOODEN_TRAPDOOR_OPEN : SoundEvents.BLOCK_WOODEN_TRAPDOOR_CLOSE,
+                    SoundCategory.BLOCKS, 1.0f, 1.0f);
+        }
+        BlockPos plate = a.add(2, 0, 0);
+        BlockState ps = w.getBlockState(plate);
+        if (ps.isOf(Blocks.STONE_PRESSURE_PLATE)) {
+            w.setBlockState(plate, ps.with(Properties.POWERED, open), Block.NOTIFY_ALL);
+        }
+    }
+
+    static void useStasisRod(ServerPlayerEntity sp, Hand hand, ItemStack stack, NbtCompound t) {
+        MinecraftServer server = sp.getEntityWorld().getServer();
+        String dim = t.getString("dim", "minecraft:overworld");
+        int x = t.getInt("x", 0), y = t.getInt("y", 0), z = t.getInt("z", 0);
+        boolean chamber = t.getBoolean("chamber", false);
+        ServerWorld target = server.getWorld(RegistryKey.of(RegistryKeys.WORLD, Identifier.of(dim)));
+        if (target == null) {
+            sp.sendMessage(Text.literal("That stasis world doesn't exist any more.").formatted(Formatting.RED), true);
+            return;
+        }
+        BlockPos a = new BlockPos(x, y, z);
+        if (chamber) {
+            Stasis st = STASIS.get(stasisKey(dim, x, y, z));
+            if (st == null || !st.ready) {
+                sp.sendMessage(Text.literal("Your pearl is gone. Set the stasis again: /smp stasis " + x + " " + y + " " + z + " true")
+                        .formatted(Formatting.RED), false);
+                return;
+            }
+            st.ready = false;
+            save();
+            try {
+                Entity pe = target.getEntity(UUID.fromString(st.pearl));
+                if (pe != null) pe.discard();
+            } catch (Exception ignored) { }
+            flipChamber(target, a, true);
+            later(40, () -> flipChamber(target, a, false));
+        }
+        sp.getEntityWorld().playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.ENTITY_PLAYER_TELEPORT, SoundCategory.PLAYERS, 1.0f, 1.0f);
+        sp.teleport(target, x + 0.5, y, z + 0.5, Set.of(), sp.getYaw(), sp.getPitch(), true);
+        target.playSound(null, x + 0.5, y, z + 0.5, SoundEvents.ENTITY_PLAYER_TELEPORT, SoundCategory.PLAYERS, 1.0f, 1.0f);
+        stack.damage(1, sp, hand); // rod has 1 durability left, so this breaks it
+    }
+
     static Path immortalFile() { return FabricLoader.getInstance().getConfigDir().resolve("scriptedsmp-immortal.json"); }
     static Path keepinvFile() { return FabricLoader.getInstance().getConfigDir().resolve("scriptedsmp-keepinv.json"); }
     static Path settingsFile() { return FabricLoader.getInstance().getConfigDir().resolve("scriptedsmp-settings.json"); }
@@ -162,13 +275,38 @@ public class ScriptedSmp implements ModInitializer {
         return g;
     }
 
-    /** Runs a command string as the given source (works across Yarn versions via Brigadier). */
-    static void runCommand(MinecraftServer server, ServerCommandSource src, String cmd) {
-        try {
-            server.getCommandManager().getDispatcher().execute(cmd, src);
-        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
-            src.sendError(Text.literal(e.getMessage()));
+    /** Runs the first command string that parses (lets us support different VexBot versions). */
+    static boolean runFirst(MinecraftServer server, ServerCommandSource src, String... cmds) {
+        String lastErr = null;
+        for (String c : cmds) {
+            try {
+                server.getCommandManager().getDispatcher().execute(c, src);
+                return true;
+            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+                lastErr = e.getMessage();
+            }
         }
+        src.sendError(Text.literal("VexBot command failed: " + lastErr));
+        return false;
+    }
+
+    /** The exact kit list VexBot shows for /vexbot givekit (read from VexBot itself). */
+    @SuppressWarnings("unchecked")
+    static List<String> kitNames(MinecraftServer server) {
+        try {
+            Class<?> km = Class.forName("vexbot.kit.KitManager");
+            Object r = km.getMethod("list", MinecraftServer.class).invoke(null, server);
+            return new ArrayList<>((Collection<String>) r);
+        } catch (Throwable t) {
+            return List.of();
+        }
+    }
+
+    static boolean hasTotem(ServerPlayerEntity p) {
+        for (Hand h : Hand.values()) {
+            if (p.getStackInHand(h).get(DataComponentTypes.DEATH_PROTECTION) != null) return true;
+        }
+        return false;
     }
 
     @java.lang.Override
@@ -176,13 +314,28 @@ public class ScriptedSmp implements ModInitializer {
         load();
         CommandRegistrationCallback.EVENT.register((d, reg, env) -> register(d));
 
-        // Immortality: runs after totems, so totems still work normally.
+        // Immortality. Fabric runs ALLOW_DEATH *before* vanilla checks for a totem, so if we always
+        // cancelled the death the totem would never pop. Fix: if the player is holding a totem (and
+        // the damage is something a totem can stop) we step aside and let vanilla pop it. Immortality
+        // only takes over when there is no totem, or for damage totems can't stop (/kill, void).
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
             if (entity instanceof ServerPlayerEntity p && IMMORTAL.contains(p.getUuid())) {
+                if (hasTotem(p) && !source.isIn(DamageTypeTags.BYPASSES_INVULNERABILITY)) return true;
                 p.setHealth(1.0f);
                 return false;
             }
             return true;
+        });
+
+        // Delayed tasks (used by the stasis chamber trapdoor).
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            for (int i = LATER.size() - 1; i >= 0; i--) {
+                Later l = LATER.get(i);
+                if (--l.ticks <= 0) {
+                    LATER.remove(i);
+                    try { l.run.run(); } catch (Throwable ignored) { }
+                }
+            }
         });
 
         // Keep inventory (per player). Runs in a late phase = after totems and after other mods
@@ -233,13 +386,13 @@ public class ScriptedSmp implements ModInitializer {
             sendNearby(p, Text.translatable("multiplayer.player.left", p.getDisplayName()).formatted(Formatting.YELLOW));
         });
 
-        // Death sound: wither scream. With proximity chat on it only carries RANGE blocks
+        // Death sound: Unstable SMP's \"Wither Released\" (entity.wither.spawn). With proximity chat on it only carries RANGE blocks
         // (sound range = volume * 16, so 31.25 = 500 blocks).
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayerEntity p) {
                 float vol = SETTINGS.proximity ? (float) (RANGE / 16.0) : 64.0f;
                 p.getEntityWorld().playSound(null, p.getX(), p.getY(), p.getZ(),
-                        SoundEvents.ENTITY_WITHER_DEATH, SoundCategory.PLAYERS, vol, 1.0f);
+                        SoundEvents.ENTITY_WITHER_SPAWN, SoundCategory.PLAYERS, vol, 1.0f);
                 if (SETTINGS.proximity) sendNearby(p, p.getDamageTracker().getDeathMessage());
             }
         });
@@ -253,10 +406,25 @@ public class ScriptedSmp implements ModInitializer {
             if (c == null) return ActionResult.PASS;
             String kit = c.copyNbt().getString(KIT_KEY).orElse(null);
             if (kit == null || kit.isEmpty()) return ActionResult.PASS;
+            if (sp.getItemCooldownManager().isCoolingDown(stack)) return ActionResult.PASS;
             MinecraftServer server = sp.getEntityWorld().getServer();
-            ServerCommandSource src = sp.getCommandSource(sp.getEntityWorld());
-            runCommand(server, src, "vexbot team antagonists mass-spawn 25 " + kit);
+            // run as the player (position/facing) but with full permission so non-op holders can blow it
+            ServerCommandSource src = sp.getCommandSource(sp.getEntityWorld()).withPermissions(PermissionPredicate.ALL).withSilent();
+            runFirst(server, src, "vexbot team " + HORN_TEAM + " massspawn " + HORN_AMOUNT + " " + kit);
             return ActionResult.PASS; // horn still plays
+        });
+
+        // Stasis rod: using it teleports you to the stasis point (and breaks it).
+        UseItemCallback.EVENT.register((player, world, hand) -> {
+            ItemStack stack = player.getStackInHand(hand);
+            if (!stack.isOf(Items.FISHING_ROD)) return ActionResult.PASS;
+            NbtComponent c = stack.get(DataComponentTypes.CUSTOM_DATA);
+            if (c == null) return ActionResult.PASS;
+            NbtCompound t = c.copyNbt();
+            if (!t.getBoolean(STASIS_KEY, false)) return ActionResult.PASS;
+            if (world.isClient() || !(player instanceof ServerPlayerEntity sp)) return ActionResult.SUCCESS;
+            useStasisRod(sp, hand, stack, t);
+            return ActionResult.SUCCESS; // never casts the fishing line
         });
     }
 
@@ -388,13 +556,14 @@ public class ScriptedSmp implements ModInitializer {
                 }))))
 
             // ---------- null ----------
-            .then(CommandManager.literal("null").then(CommandManager.argument("amount", IntegerArgumentType.integer(1))
+            .then(CommandManager.literal("null").then(CommandManager.argument("amount", IntegerArgumentType.integer(1, 500))
                 .executes(ctx -> {
                     int amount = IntegerArgumentType.getInteger(ctx, "amount");
                     ServerCommandSource src = ctx.getSource();
                     // ~ ~ ~ = where the person running the command is standing
-                    runCommand(src.getServer(), src, "vexbot nullportalspawn ~ ~ ~ " + amount);
-                    return 1;
+                    return runFirst(src.getServer(), src,
+                            "vexbot null portalspawn ~ ~ ~ " + amount,
+                            "vexbot nullportalspawn ~ ~ ~ " + amount) ? 1 : 0;
                 })))
 
             // ---------- proximity chat / totem effect toggles ----------
@@ -422,21 +591,85 @@ public class ScriptedSmp implements ModInitializer {
             .then(CommandManager.literal("horn").then(CommandManager.argument("player", EntityArgumentType.player())
                 .then(CommandManager.argument("horn", StringArgumentType.word())
                     .suggests((c, b) -> CommandSource.suggestMatching(HORNS, b))
-                    .then(CommandManager.argument("kit", StringArgumentType.word()).executes(ctx -> {
-                        ServerPlayerEntity p = EntityArgumentType.getPlayer(ctx, "player");
-                        String horn = StringArgumentType.getString(ctx, "horn").toLowerCase().replace("_goat_horn", "");
-                        String kit = StringArgumentType.getString(ctx, "kit");
-                        if (!HORNS.contains(horn)) {
-                            ctx.getSource().sendError(Text.literal("Unknown horn. Use: " + String.join(", ", HORNS)));
-                            return 0;
+                    .then(CommandManager.argument("kit", StringArgumentType.word())
+                        // same kit list /vexbot givekit shows
+                        .suggests((c, b) -> CommandSource.suggestMatching(kitNames(c.getSource().getServer()), b))
+                        .executes(ctx -> {
+                            ServerPlayerEntity p = EntityArgumentType.getPlayer(ctx, "player");
+                            String horn = StringArgumentType.getString(ctx, "horn").toLowerCase().replace("_goat_horn", "");
+                            String kit = StringArgumentType.getString(ctx, "kit");
+                            if (!HORNS.contains(horn)) {
+                                ctx.getSource().sendError(Text.literal("Unknown horn. Use: " + String.join(", ", HORNS)));
+                                return 0;
+                            }
+                            List<String> kits = kitNames(ctx.getSource().getServer());
+                            if (!kits.isEmpty() && !kits.contains(kit)) {
+                                ctx.getSource().sendError(Text.literal("Unknown kit '" + kit + "'. Kits: " + String.join(", ", kits)));
+                                return 0;
+                            }
+                            ItemStack stack = new ItemStack(Items.GOAT_HORN);
+                            RegistryKey<Instrument> key = RegistryKey.of(RegistryKeys.INSTRUMENT, Identifier.of("minecraft", horn + "_goat_horn"));
+                            stack.set(DataComponentTypes.INSTRUMENT, new InstrumentComponent(key));
+                            NbtCompound tag = new NbtCompound();
+                            tag.putString(KIT_KEY, kit);
+                            stack.set(DataComponentTypes.CUSTOM_DATA, NbtComponent.of(tag));
+                            stack.set(DataComponentTypes.CUSTOM_NAME, Text.literal("Kit Horn: " + kit).formatted(Formatting.GOLD));
+                            p.getInventory().offerOrDrop(stack);
+                            ctx.getSource().sendFeedback(() -> Text.literal("Gave " + p.getName().getString() + " a " + horn + " horn for kit " + kit), true);
+                            return 1;
+                        })))))
+
+            // ---------- stasis ----------
+            .then(CommandManager.literal("stasis").then(CommandManager.argument("pos", BlockPosArgumentType.blockPos())
+                .then(CommandManager.argument("build", BoolArgumentType.bool()).executes(ctx -> {
+                    ServerPlayerEntity p = ctx.getSource().getPlayerOrThrow();
+                    BlockPos pos = BlockPosArgumentType.getBlockPos(ctx, "pos");
+                    boolean build = BoolArgumentType.getBool(ctx, "build");
+                    ServerWorld w = p.getEntityWorld();
+                    String dim = w.getRegistryKey().getValue().toString();
+
+                    if (build) {
+                        buildChamber(w, pos);
+                        w.setChunkForced(pos.getX() >> 4, pos.getZ() >> 4, true); // keeps the pearl's chunk loaded
+                        String key = stasisKey(dim, pos.getX(), pos.getY(), pos.getZ());
+                        Stasis old = STASIS.get(key);
+                        if (old != null && old.pearl != null) {
+                            try {
+                                Entity oe = w.getEntity(UUID.fromString(old.pearl));
+                                if (oe != null) oe.discard();
+                            } catch (Exception ignored) { }
                         }
-                        // UUID selector so this still works if the player has a nick
-                        String give = "give " + realName(p) + " minecraft:goat_horn[minecraft:instrument=\"minecraft:" + horn
-                                + "_goat_horn\",minecraft:custom_data={" + KIT_KEY + ":\"" + kit + "\"}]";
-                        MinecraftServer s = ctx.getSource().getServer();
-                        runCommand(s, s.getCommandSource(), give);
-                        return 1;
-                    }))))));
+                        EnderPearlEntity pearl = new EnderPearlEntity(w, p, new ItemStack(Items.ENDER_PEARL));
+                        pearl.setPosition(pos.getX() + 1.5, pos.getY() - 4.0, pos.getZ() + 0.5);
+                        pearl.setVelocity(Vec3d.ZERO);
+                        pearl.setNoGravity(true);
+                        w.spawnEntity(pearl);
+                        Stasis st = new Stasis();
+                        st.dim = dim; st.x = pos.getX(); st.y = pos.getY(); st.z = pos.getZ();
+                        st.pearl = pearl.getUuid().toString(); st.ready = true;
+                        STASIS.put(key, st);
+                        save();
+                    }
+
+                    ItemStack rod = new ItemStack(Items.FISHING_ROD);
+                    rod.setDamage(rod.getMaxDamage() - 1); // 1 use left: breaks as soon as it is used
+                    rod.set(DataComponentTypes.CUSTOM_NAME, Text.literal("Stasis").formatted(Formatting.LIGHT_PURPLE));
+                    NbtCompound t = new NbtCompound();
+                    t.putBoolean(STASIS_KEY, true);
+                    t.putString("dim", dim);
+                    t.putInt("x", pos.getX()); t.putInt("y", pos.getY()); t.putInt("z", pos.getZ());
+                    t.putBoolean("chamber", build);
+                    rod.set(DataComponentTypes.CUSTOM_DATA, NbtComponent.of(t));
+                    if (!build) {
+                        // no chamber: mend it and it keeps working every time
+                        rod.addEnchantment(w.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT).getOrThrow(Enchantments.MENDING), 1);
+                    }
+                    p.getInventory().offerOrDrop(rod);
+                    ctx.getSource().sendFeedback(() -> Text.literal(build
+                            ? "Stasis chamber built at " + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " with your pearl loaded. Use the rod to trigger it."
+                            : "Stasis rod set to " + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " (no chamber). Mend it and it works every time."), true);
+                    return 1;
+                })))));
     }
 
     static void cleanup(UUID id) {
@@ -456,6 +689,11 @@ public class ScriptedSmp implements ModInitializer {
             if (Files.exists(keepinvFile())) {
                 for (String s : GSON.fromJson(Files.readString(keepinvFile()), String[].class)) KEEPINV.add(UUID.fromString(s));
             }
+            if (Files.exists(stasisFile())) {
+                Type st = new TypeToken<Map<String, Stasis>>() {}.getType();
+                Map<String, Stasis> sm = GSON.fromJson(Files.readString(stasisFile()), st);
+                if (sm != null) STASIS.putAll(sm);
+            }
             if (Files.exists(overrideFile())) {
                 Type t = new TypeToken<Map<String, Override>>() {}.getType();
                 Map<String, Override> m = GSON.fromJson(Files.readString(overrideFile()), t);
@@ -469,6 +707,7 @@ public class ScriptedSmp implements ModInitializer {
             Files.writeString(immortalFile(), GSON.toJson(IMMORTAL.stream().map(UUID::toString).toArray(String[]::new)));
             Files.writeString(keepinvFile(), GSON.toJson(KEEPINV.stream().map(UUID::toString).toArray(String[]::new)));
             Files.writeString(settingsFile(), GSON.toJson(SETTINGS));
+            Files.writeString(stasisFile(), GSON.toJson(new HashMap<>(STASIS)));
             Map<String, Override> m = new HashMap<>();
             OVERRIDES.forEach((k, v) -> m.put(k.toString(), v));
             Files.writeString(overrideFile(), GSON.toJson(m));
