@@ -15,6 +15,8 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 9.2.0 }
+      - name: Leave Paper-only files out of the Fabric build
+        run: rm -f src/main/java/com/scriptedsmp/PSmp.java src/main/java/com/scriptedsmp/PManhunt.java src/main/java/com/scriptedsmp/PSpleef.java
       - name: Build
         id: build
         continue-on-error: true
@@ -53,3 +55,4 @@ jobs:
       - name: Fail if build failed
         if: steps.build.outcome == 'failure'
         run: exit 1
+        
