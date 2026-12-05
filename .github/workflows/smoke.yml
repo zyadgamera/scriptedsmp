@@ -33,7 +33,7 @@ jobs:
         run: |
           cd /tmp/srv
           mkfifo in
-          (tail -f in | java -Xmx3G -jar fabric-server.jar nogui > server.log 2>&1 &)
+          nohup sh -c 'tail -f in | java -Xmx3G -jar fabric-server.jar nogui > server.log 2>&1' > /dev/null 2>&1 &
           for i in $(seq 1 120); do grep -q 'Done (' server.log 2>/dev/null && break; sleep 3; done
           sleep 2
           for c in "smp immortality list" "help smp" "smp stasis ~ ~ ~ true" "smp null 1" "vexbot null portalspawn ~ ~ ~ 1" "smp durability set 5" "smp horn Nobody ponder x" "smp proximitychat on" "smp proximitychat off"; do
@@ -42,7 +42,9 @@ jobs:
             sleep 4
           done
           echo stop > in
-          sleep 10
+          sleep 12
+          pkill -f 'tail -f in' || true
+          pkill -f fabric-server.jar || true
       - name: Push log
         if: always()
         run: |
