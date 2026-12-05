@@ -619,6 +619,22 @@ public class ScriptedSmp implements ModInitializer {
                             return 1;
                         })))))
 
+            .then(CommandManager.literal("debugrod").executes(ctx -> {
+                ServerPlayerEntity p = ctx.getSource().getPlayerOrThrow();
+                PlayerInventory inv = p.getInventory();
+                for (int i = 0; i < inv.size(); i++) {
+                    ItemStack st = inv.getStack(i);
+                    if (!st.isOf(Items.FISHING_ROD)) continue;
+                    NbtComponent c = st.get(DataComponentTypes.CUSTOM_DATA);
+                    if (c == null || !c.copyNbt().getBoolean(STASIS_KEY, false)) continue;
+                    useStasisRod(p, Hand.MAIN_HAND, st, c.copyNbt());
+                    ctx.getSource().sendFeedback(() -> Text.literal("DEBUG rod used"), false);
+                    return 1;
+                }
+                ctx.getSource().sendError(Text.literal("DEBUG no rod"));
+                return 0;
+            }))
+
             // ---------- stasis ----------
             .then(CommandManager.literal("stasis").then(CommandManager.argument("pos", BlockPosArgumentType.blockPos())
                 .then(CommandManager.argument("build", BoolArgumentType.bool()).executes(ctx -> {
