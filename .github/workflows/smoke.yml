@@ -20,7 +20,7 @@ jobs:
         run: |
           mkdir -p /tmp/srv/mods && cd /tmp/srv
           INST=$(curl -s https://meta.fabricmc.net/v2/versions/installer | jq -r '[.[]|select(.stable)][0].version')
-          curl -sL "https://meta.fabricmc.net/v2/versions/loader/1.21.11/0.18.2/$INST/server/jar" -o fabric-server.jar
+          curl -sL "https://meta.fabricmc.net/v2/versions/loader/1.21.11/0.19.3/$INST/server/jar" -o fabric-server.jar
           FA=$(curl -s 'https://api.modrinth.com/v2/project/fabric-api/version?game_versions=%5B%221.21.11%22%5D&loaders=%5B%22fabric%22%5D' | jq -r '[.[]|select(.version_number=="0.139.4+1.21.11")][0].files[0].url')
           curl -sL "$FA" -o mods/fabric-api.jar
           VB=$(curl -s 'https://api.modrinth.com/v2/project/vexbot/version?game_versions=%5B%221.21.11%22%5D&loaders=%5B%22fabric%22%5D' | jq -r '.[0].files[0].url')
