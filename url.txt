@@ -1,0 +1,5 @@
+https://cdn.modrinth.com/data/EPgNYyCG/versions/jvcKBo80/vexbot-3.2.31%2Bmc1.21.11.jar
+total 4132
+drwxr-xr-x  2 runner runner    4096 Dec  5 01:32 .
+drwxrwxrwt 14 root   root      4096 Dec  5 01:32 ..
+-rw-r--r--  1 runner runner 4220167 Dec  5 01:32 vexbot.jar

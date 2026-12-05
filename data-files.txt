@@ -1,0 +1,13 @@
+x/vexbot/lang/ru.json
+x/vexbot/lang/hi.json
+x/vexbot/lang/pt.json
+x/vexbot/lang/zh.json
+x/vexbot/lang/de.json
+x/vexbot/lang/fr.json
+x/vexbot/lang/es.json
+x/vexbot.mixins.json
+x/vexbot.fakeplayer.mixins.json
+x/fabric.mod.json
+x/META-INF/jars/jcodec-javase-0.2.5.jar.dir/fabric.mod.json
+x/META-INF/jars/jcodec-0.2.5.jar.dir/fabric.mod.json
+x/vexbot.gauntlet.mixins.json

@@ -1,0 +1,7 @@
+-rw-r--r-- 1 runner runner 1847869 Dec  5 01:32 vf.jar
+INFO:        Loading Class: BotSettings from directory /tmp/vb/x/vexbot
+INFO:        Loading Class: BotSettings from directory /tmp/vb/x/vexbot
+INFO:        Loading Class: BotSettings from directory /tmp/vb/x/vexbot
+INFO:  ... done
+INFO:  ... done
+6.4M	/tmp/out/src

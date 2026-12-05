@@ -1,0 +1,4 @@
+== x/vexbot/command/LegacyCommands.class
+== x/vexbot/command/VexBotCommand.class
+== x/vexbot/kit/KitCli.class
+== x/vexbot/client/KitSaveCommand.class
