@@ -27,6 +27,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.enums.BlockHalf;
 import net.minecraft.command.CommandSource;
 import net.minecraft.command.argument.BlockPosArgumentType;
 import net.minecraft.command.permission.PermissionPredicate;
@@ -45,7 +46,10 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.message.SentMessage;
+import net.minecraft.network.packet.s2c.play.EntityStatusEffectS2CPacket;
+import net.minecraft.network.packet.s2c.play.ExperienceBarUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlayerListS2CPacket;
+import net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlayerRemoveS2CPacket;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
@@ -172,42 +176,41 @@ public class ScriptedSmp implements ModInitializer {
     static Path stasisFile() { return FabricLoader.getInstance().getConfigDir().resolve("scriptedsmp-stasis.json"); }
 
     /**
-     * Builds the chamber. (x,y,z) is where you arrive. Next to it (x+1) is a 8-deep shaft:
-     * trapdoor on top, 6 water, soul sand on the bottom (bubble column). A pressure plate sits at x+2.
+     * Builds the chamber with no surrounding blocks. (x,y,z) is where you arrive. One block beside it (x+1)
+     * is the shaft: closed trapdoor on top with the pressure plate on it, an empty 6-block drop, and soul sand
+     * at the bottom = 8 blocks deep. The pearl hangs inside.
      */
     static void buildChamber(ServerWorld w, BlockPos a) {
         int x = a.getX(), y = a.getY(), z = a.getZ();
-        BlockState brick = Blocks.STONE_BRICKS.getDefaultState();
-        for (int dx = 0; dx <= 2; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -9; dy <= -2; dy++)
-            w.setBlockState(new BlockPos(x + dx, y + dy, z + dz), brick, Block.NOTIFY_ALL);
-        for (int dx = -1; dx <= 3; dx++) for (int dz = -1; dz <= 1; dz++)
-            w.setBlockState(new BlockPos(x + dx, y - 1, z + dz), brick, Block.NOTIFY_ALL);
-        // head room where you arrive
         BlockState air = Blocks.AIR.getDefaultState();
-        for (int[] o : new int[][]{{0, 0}, {0, 1}, {1, 0}, {1, 1}, {2, 1}})
-            w.setBlockState(new BlockPos(x + o[0], y + o[1], z), air, Block.NOTIFY_ALL);
-        // shaft: soul sand first, then the water on top of it (starts the bubble column)
-        w.setBlockState(new BlockPos(x + 1, y - 8, z), Blocks.SOUL_SAND.getDefaultState(), Block.NOTIFY_ALL);
+        // head room where you arrive
+        w.setBlockState(new BlockPos(x, y, z), air, Block.NOTIFY_ALL);
+        w.setBlockState(new BlockPos(x, y + 1, z), air, Block.NOTIFY_ALL);
+        w.setBlockState(new BlockPos(x + 1, y + 1, z), air, Block.NOTIFY_ALL);
+        // the shaft
         for (int dy = -7; dy <= -2; dy++)
-            w.setBlockState(new BlockPos(x + 1, y + dy, z), Blocks.WATER.getDefaultState(), Block.NOTIFY_ALL);
-        w.setBlockState(new BlockPos(x + 1, y - 1, z), Blocks.OAK_TRAPDOOR.getDefaultState(), Block.NOTIFY_ALL);
-        w.setBlockState(new BlockPos(x + 2, y, z), Blocks.STONE_PRESSURE_PLATE.getDefaultState(), Block.NOTIFY_ALL);
+            w.setBlockState(new BlockPos(x + 1, y + dy, z), air, Block.NOTIFY_ALL);
+        w.setBlockState(new BlockPos(x + 1, y - 8, z), Blocks.SOUL_SAND.getDefaultState(), Block.NOTIFY_ALL);
+        // top-half trapdoor sits flush with the floor and carries the plate
+        w.setBlockState(new BlockPos(x + 1, y - 1, z),
+                Blocks.OAK_TRAPDOOR.getDefaultState().with(Properties.BLOCK_HALF, BlockHalf.TOP), Block.NOTIFY_ALL);
+        w.setBlockState(new BlockPos(x + 1, y, z), Blocks.STONE_PRESSURE_PLATE.getDefaultState(), Block.NOTIFY_ALL);
     }
 
-    /** Flips the trapdoor and presses/releases the plate. */
+    /** Flips the trapdoor and presses/releases the plate (no block updates, so the plate doesn't pop off). */
     static void flipChamber(ServerWorld w, BlockPos a, boolean open) {
         BlockPos trap = a.add(1, -1, 0);
         BlockState ts = w.getBlockState(trap);
         if (ts.isOf(Blocks.OAK_TRAPDOOR)) {
-            w.setBlockState(trap, ts.with(Properties.OPEN, open), Block.NOTIFY_ALL);
+            w.setBlockState(trap, ts.with(Properties.OPEN, open), Block.NOTIFY_LISTENERS);
             w.playSound(null, trap.getX() + 0.5, trap.getY() + 0.5, trap.getZ() + 0.5,
                     open ? SoundEvents.BLOCK_WOODEN_TRAPDOOR_OPEN : SoundEvents.BLOCK_WOODEN_TRAPDOOR_CLOSE,
                     SoundCategory.BLOCKS, 1.0f, 1.0f);
         }
-        BlockPos plate = a.add(2, 0, 0);
+        BlockPos plate = a.add(1, 0, 0);
         BlockState ps = w.getBlockState(plate);
         if (ps.isOf(Blocks.STONE_PRESSURE_PLATE)) {
-            w.setBlockState(plate, ps.with(Properties.POWERED, open), Block.NOTIFY_ALL);
+            w.setBlockState(plate, ps.with(Properties.POWERED, open), Block.NOTIFY_LISTENERS);
         }
     }
 
@@ -300,6 +303,25 @@ public class ScriptedSmp implements ModInitializer {
         } catch (Throwable t) {
             return List.of();
         }
+    }
+
+    /** Blowing a kit horn: mass-spawns bots with the kit straight into the "antagonists" team. */
+    static void blowHorn(ServerPlayerEntity sp, String kit) {
+        MinecraftServer server = sp.getEntityWorld().getServer();
+        // run as the player (position/facing) but with full permission so non-op holders can blow it
+        ServerCommandSource loud = sp.getCommandSource(sp.getEntityWorld()).withPermissions(PermissionPredicate.ALL);
+        ServerCommandSource quiet = loud.withSilent();
+        try {
+            // VexBot's team mass-spawn is switched off by default; the horn needs it on
+            server.getCommandManager().getDispatcher().execute("vexbot settings advancedspawn true", quiet);
+        } catch (Exception ignored) { }
+        try {
+            // create the team if it somehow doesn't exist (does nothing if it does)
+            Object exists = Class.forName("vexbot.team.TeamManager").getMethod("exists", String.class).invoke(null, HORN_TEAM);
+            if (Boolean.FALSE.equals(exists)) server.getCommandManager().getDispatcher().execute("vexbot team create " + HORN_TEAM, quiet);
+        } catch (Throwable ignored) { }
+        // VexBot itself puts every spawned bot into the team
+        runFirst(server, loud, "vexbot team " + HORN_TEAM + " massspawn " + HORN_AMOUNT + " " + kit);
     }
 
     static boolean hasTotem(ServerPlayerEntity p) {
@@ -407,10 +429,7 @@ public class ScriptedSmp implements ModInitializer {
             String kit = c.copyNbt().getString(KIT_KEY).orElse(null);
             if (kit == null || kit.isEmpty()) return ActionResult.PASS;
             if (sp.getItemCooldownManager().isCoolingDown(stack)) return ActionResult.PASS;
-            MinecraftServer server = sp.getEntityWorld().getServer();
-            // run as the player (position/facing) but with full permission so non-op holders can blow it
-            ServerCommandSource src = sp.getCommandSource(sp.getEntityWorld()).withPermissions(PermissionPredicate.ALL).withSilent();
-            runFirst(server, src, "vexbot team " + HORN_TEAM + " massspawn " + HORN_AMOUNT + " " + kit);
+            blowHorn(sp, kit);
             return ActionResult.PASS; // horn still plays
         });
 
@@ -428,14 +447,31 @@ public class ScriptedSmp implements ModInitializer {
         });
     }
 
-    /** Re-sends the player to everyone so the new name/skin shows up. */
+    /**
+     * Makes a new name/skin show up straight away, for everyone, including the player themself.
+     * Other players: tab-list entry is replaced and the entity is re-tracked so it is re-created.
+     * The player: the client caches its own tab-list entry inside its player object, so we send a
+     * respawn packet (same world, everything kept) which makes the client build a fresh player object.
+     */
     static void refresh(ServerPlayerEntity p) {
         MinecraftServer s = p.getEntityWorld().getServer();
+        ServerWorld w = p.getEntityWorld();
         s.getPlayerManager().sendToAll(new PlayerRemoveS2CPacket(List.of(p.getUuid())));
         s.getPlayerManager().sendToAll(PlayerListS2CPacket.entryFromPlayer(List.of(p)));
-        ServerWorld w = p.getEntityWorld();
         w.getChunkManager().unloadEntity(p);
         w.getChunkManager().loadEntity(p);
+        if (p.networkHandler == null) return;
+        try {
+            p.networkHandler.sendPacket(new PlayerRespawnS2CPacket(p.createCommonPlayerSpawnInfo(w), PlayerRespawnS2CPacket.KEEP_ALL));
+            s.getPlayerManager().sendCommandTree(p);
+            p.networkHandler.requestTeleport(p.getX(), p.getY(), p.getZ(), p.getYaw(), p.getPitch());
+            p.networkHandler.syncWithPlayerPosition();
+            p.sendAbilitiesUpdate();
+            s.getPlayerManager().sendPlayerStatus(p);
+            p.networkHandler.sendPacket(new ExperienceBarUpdateS2CPacket(p.experienceProgress, p.totalExperience, p.experienceLevel));
+            for (StatusEffectInstance e : p.getStatusEffects())
+                p.networkHandler.sendPacket(new EntityStatusEffectS2CPacket(p.getId(), e, false));
+        } catch (Throwable ignored) { }
     }
 
     static String realName(ServerPlayerEntity p) {
@@ -519,7 +555,7 @@ public class ScriptedSmp implements ModInitializer {
                         o.skinValue = res[0]; o.skinSig = res[1]; o.skinFrom = user; o.built = null;
                         save();
                         refresh(p);
-                        src.sendFeedback(() -> Text.literal("Skin set to " + user + "'s. (Rejoin to see your own skin update if it doesn't change.)"), true);
+                        src.sendFeedback(() -> Text.literal("Skin set to " + user + "'s"), true);
                     }));
                     return 1;
                 }))))
