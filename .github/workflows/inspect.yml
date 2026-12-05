@@ -1,0 +1,45 @@
+name: inspect
+on:
+  push:
+    branches: [inspect]
+permissions:
+  contents: write
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 9.2.0 }
+      - name: Generate sources
+        run: gradle genSources --console=plain > /tmp/gen.log 2>&1 || true
+      - name: Collect
+        run: |
+          mkdir -p /tmp/out
+          tail -60 /tmp/gen.log > /tmp/out/gen.log
+          find / -name "*sources*.jar" -path "*loom*" 2>/dev/null > /tmp/out/found.txt || true
+          find / -name "*sources*.jar" -path "*.gradle*" 2>/dev/null >> /tmp/out/found.txt || true
+          J=$(find / -name "minecraft-*sources.jar" 2>/dev/null | head -1)
+          echo "MC sources: $J" >> /tmp/out/found.txt
+          [ -n "$J" ] && cp "$J" /tmp/out/mc-sources.jar || true
+          find / -name "fabric-entity-events-v1*.jar" 2>/dev/null > /tmp/out/fabric-entity.txt || true
+          find / -name "fabric-*.jar" -path "*.gradle*" 2>/dev/null | head -80 > /tmp/out/fabric-jars.txt || true
+          for f in $(find / -name "fabric-entity-events-v1*.jar" ! -name "*sources*" 2>/dev/null | head -3); do
+            n=$(basename "$f" .jar)
+            mkdir -p /tmp/fa/$n && (cd /tmp/fa/$n && unzip -q -o "$f" || true)
+            cls=$(find /tmp/fa/$n -name "LivingEntityMixin*.class" | head -1)
+            [ -n "$cls" ] && javap -v -p -c "$cls" > /tmp/out/$n.LivingEntityMixin.javap.txt 2>&1 || true
+          done
+          cp /home/runner/work/scriptedsmp/scriptedsmp/build.gradle /tmp/out/ || true
+      - name: Push
+        run: |
+          git config user.name github-actions
+          git config user.email actions@users.noreply.github.com
+          git checkout --orphan inspectout
+          git rm -rf . -q || true
+          cp -r /tmp/out/* .
+          git add -A
+          git commit -q -m "inspect output"
+          git push -f origin inspectout
