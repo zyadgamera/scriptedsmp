@@ -1,0 +1,52 @@
+smp null 1
+@@SLEEP12
+tag @a[limit=1] add tst
+forceload add 50 50
+data get entity @a[tag=tst] Health
+say ==== HORN ====
+smp horn @a[tag=tst] ponder aaa
+data get entity @a[tag=tst] Inventory
+say ==== STASIS TRUE ====
+execute as @a[tag=tst] run smp stasis 50 80 50 true
+execute if block 51 72 50 minecraft:soul_sand
+execute if block 51 79 50 minecraft:oak_trapdoor
+execute if block 52 80 50 minecraft:stone_pressure_plate
+execute if block 51 75 50 minecraft:water
+execute if entity @e[type=minecraft:ender_pearl]
+say ==== STASIS FALSE ====
+execute as @a[tag=tst] run smp stasis 60 80 60 false
+data get entity @a[tag=tst] Inventory
+say ==== USE ROD 1 (chamber) ====
+execute as @a[tag=tst] run smp debugrod
+data get entity @a[tag=tst] Pos
+execute if entity @e[type=minecraft:ender_pearl]
+execute if block 51 79 50 minecraft:oak_trapdoor[open=true]
+say ==== USE ROD 2 (chamber, pearl gone / or false rod) ====
+execute as @a[tag=tst] run smp debugrod
+data get entity @a[tag=tst] Pos
+say ==== TOTEM A (not immortal) ====
+clear @a[tag=tst]
+item replace entity @a[tag=tst] weapon.offhand with minecraft:totem_of_undying
+damage @a[tag=tst] 1000 minecraft:generic
+clear @a[tag=tst] minecraft:totem_of_undying 0
+data get entity @a[tag=tst] Health
+say ==== TOTEM B (immortal + totem) ====
+smp immortality set @a[tag=tst]
+item replace entity @a[tag=tst] weapon.offhand with minecraft:totem_of_undying
+damage @a[tag=tst] 1000 minecraft:generic
+clear @a[tag=tst] minecraft:totem_of_undying 0
+data get entity @a[tag=tst] Health
+say ==== C (immortal, no totem) ====
+clear @a[tag=tst]
+damage @a[tag=tst] 1000 minecraft:generic
+data get entity @a[tag=tst] Health
+say ==== D (immortal + totem + /kill) ====
+item replace entity @a[tag=tst] weapon.offhand with minecraft:totem_of_undying
+kill @a[tag=tst]
+clear @a[tag=tst] minecraft:totem_of_undying 0
+data get entity @a[tag=tst] Health
+say ==== E (not immortal, kill) ====
+smp immortality unset @a[tag=tst]
+clear @a[tag=tst]
+kill @a[tag=tst]
+say ==== DONE ====
