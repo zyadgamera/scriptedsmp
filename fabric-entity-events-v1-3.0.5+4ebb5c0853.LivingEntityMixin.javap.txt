@@ -1,0 +1,1174 @@
+Classfile /tmp/fa/fabric-entity-events-v1-3.0.5+4ebb5c0853/net/fabricmc/fabric/mixin/entity/event/LivingEntityMixin.class
+  Last modified Jan 1, 1980; size 13869 bytes
+  SHA-256 checksum 06f85f0cafac7556cf168399a6be44bce7dbb3a7df3428678cd06debe3892b56
+  Compiled from "LivingEntityMixin.java"
+abstract class net.fabricmc.fabric.mixin.entity.event.LivingEntityMixin
+  minor version: 0
+  major version: 65
+  flags: (0x0420) ACC_SUPER, ACC_ABSTRACT
+  this_class: #2                          // net/fabricmc/fabric/mixin/entity/event/LivingEntityMixin
+  super_class: #4                         // java/lang/Object
+  interfaces: 0, fields: 0, methods: 15, attributes: 3
+Constant pool:
+    #1 = Utf8               net/fabricmc/fabric/mixin/entity/event/LivingEntityMixin
+    #2 = Class              #1            // net/fabricmc/fabric/mixin/entity/event/LivingEntityMixin
+    #3 = Utf8               java/lang/Object
+    #4 = Class              #3            // java/lang/Object
+    #5 = Utf8               LivingEntityMixin.java
+    #6 = Utf8               Lorg/spongepowered/asm/mixin/Mixin;
+    #7 = Utf8               value
+    #8 = Utf8               Lnet/minecraft/class_1309;
+    #9 = Utf8               net/fabricmc/fabric/api/entity/event/v1/ServerEntityCombatEvents$AfterKilledOtherEntity
+   #10 = Class              #9            // net/fabricmc/fabric/api/entity/event/v1/ServerEntityCombatEvents$AfterKilledOtherEntity
+   #11 = Utf8               net/fabricmc/fabric/api/entity/event/v1/ServerEntityCombatEvents
+   #12 = Class              #11           // net/fabricmc/fabric/api/entity/event/v1/ServerEntityCombatEvents
+   #13 = Utf8               AfterKilledOtherEntity
+   #14 = Utf8               net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AfterDeath
+   #15 = Class              #14           // net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AfterDeath
+   #16 = Utf8               net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents
+   #17 = Class              #16           // net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents
+   #18 = Utf8               AfterDeath
+   #19 = Utf8               net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AllowDeath
+   #20 = Class              #19           // net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AllowDeath
+   #21 = Utf8               AllowDeath
+   #22 = Utf8               net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AllowDamage
+   #23 = Class              #22           // net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AllowDamage
+   #24 = Utf8               AllowDamage
+   #25 = Utf8               net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AfterDamage
+   #26 = Class              #25           // net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AfterDamage
+   #27 = Utf8               AfterDamage
+   #28 = Utf8               net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$StartSleeping
+   #29 = Class              #28           // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$StartSleeping
+   #30 = Utf8               net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents
+   #31 = Class              #30           // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents
+   #32 = Utf8               StartSleeping
+   #33 = Utf8               net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$StopSleeping
+   #34 = Class              #33           // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$StopSleeping
+   #35 = Utf8               StopSleeping
+   #36 = Utf8               net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$AllowBed
+   #37 = Class              #36           // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$AllowBed
+   #38 = Utf8               AllowBed
+   #39 = Utf8               net/minecraft/class_1269$class_9859
+   #40 = Class              #39           // net/minecraft/class_1269$class_9859
+   #41 = Utf8               net/minecraft/class_1269
+   #42 = Class              #41           // net/minecraft/class_1269
+   #43 = Utf8               class_9859
+   #44 = Utf8               net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$ModifySleepingDirection
+   #45 = Class              #44           // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$ModifySleepingDirection
+   #46 = Utf8               ModifySleepingDirection
+   #47 = Utf8               net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$SetBedOccupationState
+   #48 = Class              #47           // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$SetBedOccupationState
+   #49 = Utf8               SetBedOccupationState
+   #50 = Utf8               net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$ModifyWakeUpPosition
+   #51 = Class              #50           // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$ModifyWakeUpPosition
+   #52 = Utf8               ModifyWakeUpPosition
+   #53 = Utf8               <init>
+   #54 = Utf8               ()V
+   #55 = NameAndType        #53:#54       // "<init>":()V
+   #56 = Methodref          #4.#55        // java/lang/Object."<init>":()V
+   #57 = Utf8               this
+   #58 = Utf8               Lnet/fabricmc/fabric/mixin/entity/event/LivingEntityMixin;
+   #59 = Utf8               method_29504
+   #60 = Utf8               ()Z
+   #61 = Utf8               Lorg/spongepowered/asm/mixin/Shadow;
+   #62 = Utf8               method_18398
+   #63 = Utf8               ()Ljava/util/Optional;
+   #64 = Utf8               ()Ljava/util/Optional<Lnet/minecraft/class_2338;>;
+   #65 = Utf8               onEntityKilledOther
+   #66 = Utf8               (Lnet/minecraft/class_1297;Lnet/minecraft/class_3218;Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;)Z
+   #67 = Utf8               (Lnet/minecraft/class_1297;Lnet/minecraft/class_3218;Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation<Ljava/lang/Boolean;>;)Z
+   #68 = Utf8               entity
+   #69 = Utf8               serverWorld
+   #70 = Utf8               attacker
+   #71 = Utf8               damageSource
+   #72 = Utf8               original
+   #73 = Utf8               Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;
+   #74 = Utf8               method
+   #75 = Utf8               method_6078(Lnet/minecraft/class_1282;)V
+   #76 = Utf8               at
+   #77 = Utf8               Lorg/spongepowered/asm/mixin/injection/At;
+   #78 = Utf8               INVOKE
+   #79 = Utf8               target
+   #80 = Utf8               Lnet/minecraft/class_1297;method_5874(Lnet/minecraft/class_3218;Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;)Z
+   #81 = Utf8               Lorg/jspecify/annotations/Nullable;
+   #82 = Utf8               com/llamalad7/mixinextras/injector/wrapoperation/Operation
+   #83 = Class              #82           // com/llamalad7/mixinextras/injector/wrapoperation/Operation
+   #84 = Utf8               call
+   #85 = Utf8               ([Ljava/lang/Object;)Ljava/lang/Object;
+   #86 = NameAndType        #84:#85       // call:([Ljava/lang/Object;)Ljava/lang/Object;
+   #87 = InterfaceMethodref #83.#86       // com/llamalad7/mixinextras/injector/wrapoperation/Operation.call:([Ljava/lang/Object;)Ljava/lang/Object;
+   #88 = Utf8               java/lang/Boolean
+   #89 = Class              #88           // java/lang/Boolean
+   #90 = Utf8               booleanValue
+   #91 = NameAndType        #90:#60       // booleanValue:()Z
+   #92 = Methodref          #89.#91       // java/lang/Boolean.booleanValue:()Z
+   #93 = Utf8               AFTER_KILLED_OTHER_ENTITY
+   #94 = Utf8               Lnet/fabricmc/fabric/api/event/Event;
+   #95 = NameAndType        #93:#94       // AFTER_KILLED_OTHER_ENTITY:Lnet/fabricmc/fabric/api/event/Event;
+   #96 = Fieldref           #12.#95       // net/fabricmc/fabric/api/entity/event/v1/ServerEntityCombatEvents.AFTER_KILLED_OTHER_ENTITY:Lnet/fabricmc/fabric/api/event/Event;
+   #97 = Utf8               net/fabricmc/fabric/api/event/Event
+   #98 = Class              #97           // net/fabricmc/fabric/api/event/Event
+   #99 = Utf8               invoker
+  #100 = Utf8               ()Ljava/lang/Object;
+  #101 = NameAndType        #99:#100      // invoker:()Ljava/lang/Object;
+  #102 = Methodref          #98.#101      // net/fabricmc/fabric/api/event/Event.invoker:()Ljava/lang/Object;
+  #103 = Utf8               afterKilledOtherEntity
+  #104 = Utf8               (Lnet/minecraft/class_3218;Lnet/minecraft/class_1297;Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;)V
+  #105 = NameAndType        #103:#104     // afterKilledOtherEntity:(Lnet/minecraft/class_3218;Lnet/minecraft/class_1297;Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;)V
+  #106 = InterfaceMethodref #10.#105      // net/fabricmc/fabric/api/entity/event/v1/ServerEntityCombatEvents$AfterKilledOtherEntity.afterKilledOtherEntity:(Lnet/minecraft/class_3218;Lnet/minecraft/class_1297;Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;)V
+  #107 = Utf8               Lnet/minecraft/class_1297;
+  #108 = Utf8               Lnet/minecraft/class_3218;
+  #109 = Utf8               Lnet/minecraft/class_1282;
+  #110 = Utf8               Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation<Ljava/lang/Boolean;>;
+  #111 = Utf8               Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;
+  #112 = Utf8               result
+  #113 = Utf8               Z
+  #114 = Utf8               notifyDeath
+  #115 = Utf8               (Lnet/minecraft/class_1282;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V
+  #116 = Utf8               source
+  #117 = Utf8               ci
+  #118 = Utf8               Lorg/spongepowered/asm/mixin/injection/Inject;
+  #119 = Utf8               Lnet/minecraft/class_1937;method_8421(Lnet/minecraft/class_1297;B)V
+  #120 = Utf8               AFTER_DEATH
+  #121 = NameAndType        #120:#94      // AFTER_DEATH:Lnet/fabricmc/fabric/api/event/Event;
+  #122 = Fieldref           #17.#121      // net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents.AFTER_DEATH:Lnet/fabricmc/fabric/api/event/Event;
+  #123 = Utf8               net/minecraft/class_1309
+  #124 = Class              #123          // net/minecraft/class_1309
+  #125 = Utf8               afterDeath
+  #126 = Utf8               (Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;)V
+  #127 = NameAndType        #125:#126     // afterDeath:(Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;)V
+  #128 = InterfaceMethodref #15.#127      // net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AfterDeath.afterDeath:(Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;)V
+  #129 = Utf8               Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;
+  #130 = Utf8               beforeEntityKilled
+  #131 = Utf8               (Lnet/minecraft/class_1309;Lnet/minecraft/class_3218;Lnet/minecraft/class_1282;F)Z
+  #132 = Utf8               livingEntity
+  #133 = Utf8               world
+  #134 = Utf8               amount
+  #135 = Utf8               Lorg/spongepowered/asm/mixin/injection/Redirect;
+  #136 = Utf8               method_64397(Lnet/minecraft/class_3218;Lnet/minecraft/class_1282;F)Z
+  #137 = Utf8               Lnet/minecraft/class_1309;method_29504()Z
+  #138 = Utf8               ordinal
+  #139 = Integer            1
+  #140 = NameAndType        #59:#60       // method_29504:()Z
+  #141 = Methodref          #2.#140       // net/fabricmc/fabric/mixin/entity/event/LivingEntityMixin.method_29504:()Z
+  #142 = Utf8               ALLOW_DEATH
+  #143 = NameAndType        #142:#94      // ALLOW_DEATH:Lnet/fabricmc/fabric/api/event/Event;
+  #144 = Fieldref           #17.#143      // net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents.ALLOW_DEATH:Lnet/fabricmc/fabric/api/event/Event;
+  #145 = Utf8               allowDeath
+  #146 = Utf8               (Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;F)Z
+  #147 = NameAndType        #145:#146     // allowDeath:(Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;F)Z
+  #148 = InterfaceMethodref #20.#147      // net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AllowDeath.allowDeath:(Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;F)Z
+  #149 = Utf8               F
+  #150 = Utf8               beforeDamage
+  #151 = Utf8               (Lnet/minecraft/class_3218;Lnet/minecraft/class_1282;FLorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V
+  #152 = Utf8               (Lnet/minecraft/class_3218;Lnet/minecraft/class_1282;FLorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Ljava/lang/Boolean;>;)V
+  #153 = Utf8               cir
+  #154 = Utf8               Lnet/minecraft/class_1309;method_6113()Z
+  #155 = Utf8               cancellable
+  #156 = Utf8               ALLOW_DAMAGE
+  #157 = NameAndType        #156:#94      // ALLOW_DAMAGE:Lnet/fabricmc/fabric/api/event/Event;
+  #158 = Fieldref           #17.#157      // net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents.ALLOW_DAMAGE:Lnet/fabricmc/fabric/api/event/Event;
+  #159 = Utf8               allowDamage
+  #160 = NameAndType        #159:#146     // allowDamage:(Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;F)Z
+  #161 = InterfaceMethodref #23.#160      // net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AllowDamage.allowDamage:(Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;F)Z
+  #162 = Utf8               valueOf
+  #163 = Utf8               (Z)Ljava/lang/Boolean;
+  #164 = NameAndType        #162:#163     // valueOf:(Z)Ljava/lang/Boolean;
+  #165 = Methodref          #89.#164      // java/lang/Boolean.valueOf:(Z)Ljava/lang/Boolean;
+  #166 = Utf8               org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable
+  #167 = Class              #166          // org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable
+  #168 = Utf8               setReturnValue
+  #169 = Utf8               (Ljava/lang/Object;)V
+  #170 = NameAndType        #168:#169     // setReturnValue:(Ljava/lang/Object;)V
+  #171 = Methodref          #167.#170     // org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable.setReturnValue:(Ljava/lang/Object;)V
+  #172 = Utf8               Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Ljava/lang/Boolean;>;
+  #173 = Utf8               Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;
+  #174 = Utf8               afterDamage
+  #175 = Utf8               (Lnet/minecraft/class_3218;Lnet/minecraft/class_1282;FLorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;FZ)V
+  #176 = Utf8               (Lnet/minecraft/class_3218;Lnet/minecraft/class_1282;FLorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Ljava/lang/Boolean;>;FZ)V
+  #177 = Utf8               dealt
+  #178 = Utf8               blocked
+  #179 = Utf8               TAIL
+  #180 = Utf8               Lcom/llamalad7/mixinextras/sugar/Local;
+  #181 = Integer            0
+  #182 = Utf8               AFTER_DAMAGE
+  #183 = NameAndType        #182:#94      // AFTER_DAMAGE:Lnet/fabricmc/fabric/api/event/Event;
+  #184 = Fieldref           #17.#183      // net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents.AFTER_DAMAGE:Lnet/fabricmc/fabric/api/event/Event;
+  #185 = Utf8               (Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;FFZ)V
+  #186 = NameAndType        #174:#185     // afterDamage:(Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;FFZ)V
+  #187 = InterfaceMethodref #26.#186      // net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AfterDamage.afterDamage:(Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;FFZ)V
+  #188 = Utf8               onSleep
+  #189 = Utf8               (Lnet/minecraft/class_2338;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V
+  #190 = Utf8               pos
+  #191 = Utf8               info
+  #192 = Utf8               method_18403(Lnet/minecraft/class_2338;)V
+  #193 = Utf8               RETURN
+  #194 = Utf8               START_SLEEPING
+  #195 = NameAndType        #194:#94      // START_SLEEPING:Lnet/fabricmc/fabric/api/event/Event;
+  #196 = Fieldref           #31.#195      // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents.START_SLEEPING:Lnet/fabricmc/fabric/api/event/Event;
+  #197 = Utf8               onStartSleeping
+  #198 = Utf8               (Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;)V
+  #199 = NameAndType        #197:#198     // onStartSleeping:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;)V
+  #200 = InterfaceMethodref #29.#199      // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$StartSleeping.onStartSleeping:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;)V
+  #201 = Utf8               Lnet/minecraft/class_2338;
+  #202 = Utf8               onWakeUp
+  #203 = Utf8               (Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V
+  #204 = Utf8               method_18400()V
+  #205 = Utf8               HEAD
+  #206 = NameAndType        #62:#63       // method_18398:()Ljava/util/Optional;
+  #207 = Methodref          #2.#206       // net/fabricmc/fabric/mixin/entity/event/LivingEntityMixin.method_18398:()Ljava/util/Optional;
+  #208 = Utf8               java/util/Optional
+  #209 = Class              #208          // java/util/Optional
+  #210 = Utf8               orElse
+  #211 = Utf8               (Ljava/lang/Object;)Ljava/lang/Object;
+  #212 = NameAndType        #210:#211     // orElse:(Ljava/lang/Object;)Ljava/lang/Object;
+  #213 = Methodref          #209.#212     // java/util/Optional.orElse:(Ljava/lang/Object;)Ljava/lang/Object;
+  #214 = Utf8               net/minecraft/class_2338
+  #215 = Class              #214          // net/minecraft/class_2338
+  #216 = Utf8               STOP_SLEEPING
+  #217 = NameAndType        #216:#94      // STOP_SLEEPING:Lnet/fabricmc/fabric/api/event/Event;
+  #218 = Fieldref           #31.#217      // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents.STOP_SLEEPING:Lnet/fabricmc/fabric/api/event/Event;
+  #219 = Utf8               onStopSleeping
+  #220 = NameAndType        #219:#198     // onStopSleeping:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;)V
+  #221 = InterfaceMethodref #34.#220      // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$StopSleeping.onStopSleeping:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;)V
+  #222 = Utf8               sleepingPos
+  #223 = Utf8               onIsSleepingInBed
+  #224 = Utf8               (Lnet/minecraft/class_2338;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V
+  #225 = Utf8               (Lnet/minecraft/class_2338;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Ljava/lang/Boolean;>;)V
+  #226 = Utf8               method_18405(Lnet/minecraft/class_2338;)Ljava/lang/Boolean;
+  #227 = Utf8               Lorg/spongepowered/asm/mixin/Dynamic;
+  #228 = Utf8               method_18405: Synthetic lambda body for Optional.map in isSleepingInBed
+  #229 = Utf8               method_73183
+  #230 = Utf8               ()Lnet/minecraft/class_1937;
+  #231 = NameAndType        #229:#230     // method_73183:()Lnet/minecraft/class_1937;
+  #232 = Methodref          #124.#231     // net/minecraft/class_1309.method_73183:()Lnet/minecraft/class_1937;
+  #233 = Utf8               net/minecraft/class_1937
+  #234 = Class              #233          // net/minecraft/class_1937
+  #235 = Utf8               method_8320
+  #236 = Utf8               (Lnet/minecraft/class_2338;)Lnet/minecraft/class_2680;
+  #237 = NameAndType        #235:#236     // method_8320:(Lnet/minecraft/class_2338;)Lnet/minecraft/class_2680;
+  #238 = Methodref          #234.#237     // net/minecraft/class_1937.method_8320:(Lnet/minecraft/class_2338;)Lnet/minecraft/class_2680;
+  #239 = Utf8               ALLOW_BED
+  #240 = NameAndType        #239:#94      // ALLOW_BED:Lnet/fabricmc/fabric/api/event/Event;
+  #241 = Fieldref           #31.#240      // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents.ALLOW_BED:Lnet/fabricmc/fabric/api/event/Event;
+  #242 = Utf8               getReturnValueZ
+  #243 = NameAndType        #242:#60      // getReturnValueZ:()Z
+  #244 = Methodref          #167.#243     // org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable.getReturnValueZ:()Z
+  #245 = Utf8               allowBed
+  #246 = Utf8               (Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;Z)Lnet/minecraft/class_1269;
+  #247 = NameAndType        #245:#246     // allowBed:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;Z)Lnet/minecraft/class_1269;
+  #248 = InterfaceMethodref #37.#247      // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$AllowBed.allowBed:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;Z)Lnet/minecraft/class_1269;
+  #249 = Utf8               field_5811
+  #250 = Utf8               Lnet/minecraft/class_1269$class_9859;
+  #251 = NameAndType        #249:#250     // field_5811:Lnet/minecraft/class_1269$class_9859;
+  #252 = Fieldref           #42.#251      // net/minecraft/class_1269.field_5811:Lnet/minecraft/class_1269$class_9859;
+  #253 = Utf8               method_23665
+  #254 = NameAndType        #253:#60      // method_23665:()Z
+  #255 = InterfaceMethodref #42.#254      // net/minecraft/class_1269.method_23665:()Z
+  #256 = Utf8               net/minecraft/class_2680
+  #257 = Class              #256          // net/minecraft/class_2680
+  #258 = Utf8               bedState
+  #259 = Utf8               Lnet/minecraft/class_2680;
+  #260 = Utf8               Lnet/minecraft/class_1269;
+  #261 = Utf8               onGetSleepingDirection
+  #262 = Utf8               (Lnet/minecraft/class_1922;Lnet/minecraft/class_2338;Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;)Lnet/minecraft/class_2350;
+  #263 = Utf8               (Lnet/minecraft/class_1922;Lnet/minecraft/class_2338;Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation<Lnet/minecraft/class_2350;>;)Lnet/minecraft/class_2350;
+  #264 = Utf8               operation
+  #265 = Utf8               method_18401()Lnet/minecraft/class_2350;
+  #266 = Utf8               Lnet/minecraft/class_2244;method_18476(Lnet/minecraft/class_1922;Lnet/minecraft/class_2338;)Lnet/minecraft/class_2350;
+  #267 = Utf8               net/minecraft/class_2350
+  #268 = Class              #267          // net/minecraft/class_2350
+  #269 = Utf8               MODIFY_SLEEPING_DIRECTION
+  #270 = NameAndType        #269:#94      // MODIFY_SLEEPING_DIRECTION:Lnet/fabricmc/fabric/api/event/Event;
+  #271 = Fieldref           #31.#270      // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents.MODIFY_SLEEPING_DIRECTION:Lnet/fabricmc/fabric/api/event/Event;
+  #272 = Utf8               modifySleepDirection
+  #273 = Utf8               (Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;Lnet/minecraft/class_2350;)Lnet/minecraft/class_2350;
+  #274 = NameAndType        #272:#273     // modifySleepDirection:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;Lnet/minecraft/class_2350;)Lnet/minecraft/class_2350;
+  #275 = InterfaceMethodref #45.#274      // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$ModifySleepingDirection.modifySleepDirection:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;Lnet/minecraft/class_2350;)Lnet/minecraft/class_2350;
+  #276 = Utf8               Lnet/minecraft/class_1922;
+  #277 = Utf8               Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation<Lnet/minecraft/class_2350;>;
+  #278 = Utf8               sleepingDirection
+  #279 = Utf8               Lnet/minecraft/class_2350;
+  #280 = Utf8               modifyBedForOccupiedState
+  #281 = Utf8               (Lnet/minecraft/class_2680;Lnet/minecraft/class_2338;)Lnet/minecraft/class_2680;
+  #282 = Utf8               state
+  #283 = Utf8               Lorg/spongepowered/asm/mixin/injection/ModifyVariable;
+  #284 = Utf8               method_18404(Lnet/minecraft/class_2338;)V
+  #285 = Utf8               INVOKE_ASSIGN
+  #286 = Utf8               Lnet/minecraft/class_1937;method_8320(Lnet/minecraft/class_2338;)Lnet/minecraft/class_2680;
+  #287 = Utf8               method_18404: Synthetic lambda body for Optional.ifPresent in wakeUp
+  #288 = Utf8               method_26204
+  #289 = Utf8               ()Lnet/minecraft/class_2248;
+  #290 = NameAndType        #288:#289     // method_26204:()Lnet/minecraft/class_2248;
+  #291 = Methodref          #257.#290     // net/minecraft/class_2680.method_26204:()Lnet/minecraft/class_2248;
+  #292 = Utf8               net/minecraft/class_2244
+  #293 = Class              #292          // net/minecraft/class_2244
+  #294 = Utf8               net/minecraft/class_2246
+  #295 = Class              #294          // net/minecraft/class_2246
+  #296 = Utf8               field_10069
+  #297 = Utf8               Lnet/minecraft/class_2248;
+  #298 = NameAndType        #296:#297     // field_10069:Lnet/minecraft/class_2248;
+  #299 = Fieldref           #295.#298     // net/minecraft/class_2246.field_10069:Lnet/minecraft/class_2248;
+  #300 = Utf8               net/minecraft/class_2248
+  #301 = Class              #300          // net/minecraft/class_2248
+  #302 = Utf8               method_9564
+  #303 = Utf8               ()Lnet/minecraft/class_2680;
+  #304 = NameAndType        #302:#303     // method_9564:()Lnet/minecraft/class_2680;
+  #305 = Methodref          #301.#304     // net/minecraft/class_2248.method_9564:()Lnet/minecraft/class_2680;
+  #306 = Utf8               setOccupiedState
+  #307 = Utf8               (Lnet/minecraft/class_1937;Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;I)Z
+  #308 = Utf8               flags
+  #309 = Utf8               Lnet/minecraft/class_1937;method_8652(Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;I)Z
+  #310 = Utf8               field_9968
+  #311 = Utf8               Lnet/minecraft/class_2746;
+  #312 = NameAndType        #310:#311     // field_9968:Lnet/minecraft/class_2746;
+  #313 = Fieldref           #293.#312     // net/minecraft/class_2244.field_9968:Lnet/minecraft/class_2746;
+  #314 = Utf8               method_11654
+  #315 = Utf8               (Lnet/minecraft/class_2769;)Ljava/lang/Comparable;
+  #316 = NameAndType        #314:#315     // method_11654:(Lnet/minecraft/class_2769;)Ljava/lang/Comparable;
+  #317 = Methodref          #257.#316     // net/minecraft/class_2680.method_11654:(Lnet/minecraft/class_2769;)Ljava/lang/Comparable;
+  #318 = Utf8               SET_BED_OCCUPATION_STATE
+  #319 = NameAndType        #318:#94      // SET_BED_OCCUPATION_STATE:Lnet/fabricmc/fabric/api/event/Event;
+  #320 = Fieldref           #31.#319      // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents.SET_BED_OCCUPATION_STATE:Lnet/fabricmc/fabric/api/event/Event;
+  #321 = Utf8               setBedOccupationState
+  #322 = Utf8               (Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;Z)Z
+  #323 = NameAndType        #321:#322     // setBedOccupationState:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;Z)Z
+  #324 = InterfaceMethodref #48.#323      // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$SetBedOccupationState.setBedOccupationState:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;Z)Z
+  #325 = Utf8               method_28498
+  #326 = Utf8               (Lnet/minecraft/class_2769;)Z
+  #327 = NameAndType        #325:#326     // method_28498:(Lnet/minecraft/class_2769;)Z
+  #328 = Methodref          #257.#327     // net/minecraft/class_2680.method_28498:(Lnet/minecraft/class_2769;)Z
+  #329 = Utf8               method_11657
+  #330 = Utf8               (Lnet/minecraft/class_2769;Ljava/lang/Comparable;)Ljava/lang/Object;
+  #331 = NameAndType        #329:#330     // method_11657:(Lnet/minecraft/class_2769;Ljava/lang/Comparable;)Ljava/lang/Object;
+  #332 = Methodref          #257.#331     // net/minecraft/class_2680.method_11657:(Lnet/minecraft/class_2769;Ljava/lang/Comparable;)Ljava/lang/Object;
+  #333 = Utf8               method_8652
+  #334 = Utf8               (Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;I)Z
+  #335 = NameAndType        #333:#334     // method_8652:(Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;I)Z
+  #336 = Methodref          #234.#335     // net/minecraft/class_1937.method_8652:(Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;I)Z
+  #337 = Utf8               Lnet/minecraft/class_1937;
+  #338 = Utf8               I
+  #339 = Utf8               originalState
+  #340 = Utf8               occupied
+  #341 = Utf8               modifyWakeUpPosition
+  #342 = Utf8               (Lnet/minecraft/class_1299;Lnet/minecraft/class_1941;Lnet/minecraft/class_2338;Lnet/minecraft/class_2350;F)Ljava/util/Optional;
+  #343 = Utf8               (Lnet/minecraft/class_1299<*>;Lnet/minecraft/class_1941;Lnet/minecraft/class_2338;Lnet/minecraft/class_2350;F)Ljava/util/Optional<Lnet/minecraft/class_243;>;
+  #344 = Utf8               type
+  #345 = Utf8               direction
+  #346 = Utf8               yaw
+  #347 = Utf8               Lnet/minecraft/class_2244;method_9484(Lnet/minecraft/class_1299;Lnet/minecraft/class_1941;Lnet/minecraft/class_2338;Lnet/minecraft/class_2350;F)Ljava/util/Optional;
+  #348 = Utf8               empty
+  #349 = NameAndType        #348:#63      // empty:()Ljava/util/Optional;
+  #350 = Methodref          #209.#349     // java/util/Optional.empty:()Ljava/util/Optional;
+  #351 = Utf8               net/minecraft/class_1941
+  #352 = Class              #351          // net/minecraft/class_1941
+  #353 = InterfaceMethodref #352.#237     // net/minecraft/class_1941.method_8320:(Lnet/minecraft/class_2338;)Lnet/minecraft/class_2680;
+  #354 = Utf8               method_9484
+  #355 = NameAndType        #354:#342     // method_9484:(Lnet/minecraft/class_1299;Lnet/minecraft/class_1941;Lnet/minecraft/class_2338;Lnet/minecraft/class_2350;F)Ljava/util/Optional;
+  #356 = Methodref          #293.#355     // net/minecraft/class_2244.method_9484:(Lnet/minecraft/class_1299;Lnet/minecraft/class_1941;Lnet/minecraft/class_2338;Lnet/minecraft/class_2350;F)Ljava/util/Optional;
+  #357 = Utf8               MODIFY_WAKE_UP_POSITION
+  #358 = NameAndType        #357:#94      // MODIFY_WAKE_UP_POSITION:Lnet/fabricmc/fabric/api/event/Event;
+  #359 = Fieldref           #31.#358      // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents.MODIFY_WAKE_UP_POSITION:Lnet/fabricmc/fabric/api/event/Event;
+  #360 = Utf8               net/minecraft/class_243
+  #361 = Class              #360          // net/minecraft/class_243
+  #362 = Utf8               (Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;Lnet/minecraft/class_243;)Lnet/minecraft/class_243;
+  #363 = NameAndType        #341:#362     // modifyWakeUpPosition:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;Lnet/minecraft/class_243;)Lnet/minecraft/class_243;
+  #364 = InterfaceMethodref #51.#363      // net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$ModifyWakeUpPosition.modifyWakeUpPosition:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;Lnet/minecraft/class_243;)Lnet/minecraft/class_243;
+  #365 = Utf8               ofNullable
+  #366 = Utf8               (Ljava/lang/Object;)Ljava/util/Optional;
+  #367 = NameAndType        #365:#366     // ofNullable:(Ljava/lang/Object;)Ljava/util/Optional;
+  #368 = Methodref          #209.#367     // java/util/Optional.ofNullable:(Ljava/lang/Object;)Ljava/util/Optional;
+  #369 = Utf8               Lnet/minecraft/class_1299<*>;
+  #370 = Utf8               Lnet/minecraft/class_1299;
+  #371 = Utf8               Lnet/minecraft/class_1941;
+  #372 = Utf8               Ljava/util/Optional<Lnet/minecraft/class_243;>;
+  #373 = Utf8               Ljava/util/Optional;
+  #374 = Utf8               newPos
+  #375 = Utf8               Lnet/minecraft/class_243;
+  #376 = Utf8               Code
+  #377 = Utf8               LineNumberTable
+  #378 = Utf8               LocalVariableTable
+  #379 = Utf8               RuntimeVisibleAnnotations
+  #380 = Utf8               Signature
+  #381 = Utf8               LocalVariableTypeTable
+  #382 = Utf8               RuntimeVisibleTypeAnnotations
+  #383 = Utf8               MethodParameters
+  #384 = Utf8               StackMapTable
+  #385 = Utf8               RuntimeInvisibleParameterAnnotations
+  #386 = Utf8               RuntimeInvisibleAnnotations
+  #387 = Utf8               InnerClasses
+  #388 = Utf8               SourceFile
+{
+  net.fabricmc.fabric.mixin.entity.event.LivingEntityMixin();
+    descriptor: ()V
+    flags: (0x0000)
+    Code:
+      stack=1, locals=1, args_size=1
+         0: aload_0
+         1: invokespecial #56                 // Method java/lang/Object."<init>":()V
+         4: return
+      LineNumberTable:
+        line 56: 0
+      LocalVariableTable:
+        Start  Length  Slot  Name   Signature
+            0       5     0  this   Lnet/fabricmc/fabric/mixin/entity/event/LivingEntityMixin;
+
+  public abstract boolean method_29504();
+    descriptor: ()Z
+    flags: (0x0401) ACC_PUBLIC, ACC_ABSTRACT
+    RuntimeVisibleAnnotations:
+      0: #61()
+        org.spongepowered.asm.mixin.Shadow
+
+  public abstract java.util.Optional<net.minecraft.class_2338> method_18398();
+    descriptor: ()Ljava/util/Optional;
+    flags: (0x0401) ACC_PUBLIC, ACC_ABSTRACT
+    Signature: #64                          // ()Ljava/util/Optional<Lnet/minecraft/class_2338;>;
+    RuntimeVisibleAnnotations:
+      0: #61()
+        org.spongepowered.asm.mixin.Shadow
+
+  private boolean onEntityKilledOther(net.minecraft.class_1297, net.minecraft.class_3218, net.minecraft.class_1309, net.minecraft.class_1282, com.llamalad7.mixinextras.injector.wrapoperation.Operation<java.lang.Boolean>);
+    descriptor: (Lnet/minecraft/class_1297;Lnet/minecraft/class_3218;Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;)Z
+    flags: (0x0002) ACC_PRIVATE
+    Code:
+      stack=5, locals=7, args_size=6
+         0: aload         5
+         2: iconst_4
+         3: anewarray     #4                  // class java/lang/Object
+         6: dup
+         7: iconst_0
+         8: aload_1
+         9: aastore
+        10: dup
+        11: iconst_1
+        12: aload_2
+        13: aastore
+        14: dup
+        15: iconst_2
+        16: aload_3
+        17: aastore
+        18: dup
+        19: iconst_3
+        20: aload         4
+        22: aastore
+        23: invokeinterface #87,  2           // InterfaceMethod com/llamalad7/mixinextras/injector/wrapoperation/Operation.call:([Ljava/lang/Object;)Ljava/lang/Object;
+        28: checkcast     #89                 // class java/lang/Boolean
+        31: invokevirtual #92                 // Method java/lang/Boolean.booleanValue:()Z
+        34: istore        6
+        36: getstatic     #96                 // Field net/fabricmc/fabric/api/entity/event/v1/ServerEntityCombatEvents.AFTER_KILLED_OTHER_ENTITY:Lnet/fabricmc/fabric/api/event/Event;
+        39: invokevirtual #102                // Method net/fabricmc/fabric/api/event/Event.invoker:()Ljava/lang/Object;
+        42: checkcast     #10                 // class net/fabricmc/fabric/api/entity/event/v1/ServerEntityCombatEvents$AfterKilledOtherEntity
+        45: aload_2
+        46: aload_1
+        47: aload_3
+        48: aload         4
+        50: invokeinterface #106,  5          // InterfaceMethod net/fabricmc/fabric/api/entity/event/v1/ServerEntityCombatEvents$AfterKilledOtherEntity.afterKilledOtherEntity:(Lnet/minecraft/class_3218;Lnet/minecraft/class_1297;Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;)V
+        55: iload         6
+        57: ireturn
+      LineNumberTable:
+        line 65: 0
+        line 66: 36
+        line 67: 55
+      LocalVariableTable:
+        Start  Length  Slot  Name   Signature
+            0      58     0  this   Lnet/fabricmc/fabric/mixin/entity/event/LivingEntityMixin;
+            0      58     1 entity   Lnet/minecraft/class_1297;
+            0      58     2 serverWorld   Lnet/minecraft/class_3218;
+            0      58     3 attacker   Lnet/minecraft/class_1309;
+            0      58     4 damageSource   Lnet/minecraft/class_1282;
+            0      58     5 original   Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;
+           36      22     6 result   Z
+      LocalVariableTypeTable:
+        Start  Length  Slot  Name   Signature
+            0      58     5 original   Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation<Ljava/lang/Boolean;>;
+    Signature: #67                          // (Lnet/minecraft/class_1297;Lnet/minecraft/class_3218;Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation<Ljava/lang/Boolean;>;)Z
+    RuntimeVisibleAnnotations:
+      0: #73(#74=[s#75],#76=[@#77(#7=s#78,#79=s#80)])
+        com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(
+          method=["method_6078(Lnet/minecraft/class_1282;)V"]
+          at=[@org.spongepowered.asm.mixin.injection.At(
+            value="INVOKE"
+            target="Lnet/minecraft/class_1297;method_5874(Lnet/minecraft/class_3218;Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;)Z"
+          )]
+        )
+    RuntimeVisibleTypeAnnotations:
+      0: #81(): METHOD_FORMAL_PARAMETER, param_index=2
+        org.jspecify.annotations.Nullable
+    MethodParameters:
+      Name                           Flags
+      entity
+      serverWorld
+      attacker
+      damageSource
+      original
+
+  private void notifyDeath(net.minecraft.class_1282, org.spongepowered.asm.mixin.injection.callback.CallbackInfo);
+    descriptor: (Lnet/minecraft/class_1282;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V
+    flags: (0x0002) ACC_PRIVATE
+    Code:
+      stack=3, locals=3, args_size=3
+         0: getstatic     #122                // Field net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents.AFTER_DEATH:Lnet/fabricmc/fabric/api/event/Event;
+         3: invokevirtual #102                // Method net/fabricmc/fabric/api/event/Event.invoker:()Ljava/lang/Object;
+         6: checkcast     #15                 // class net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AfterDeath
+         9: aload_0
+        10: checkcast     #124                // class net/minecraft/class_1309
+        13: aload_1
+        14: invokeinterface #128,  3          // InterfaceMethod net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AfterDeath.afterDeath:(Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;)V
+        19: return
+      LineNumberTable:
+        line 72: 0
+        line 73: 19
+      LocalVariableTable:
+        Start  Length  Slot  Name   Signature
+            0      20     0  this   Lnet/fabricmc/fabric/mixin/entity/event/LivingEntityMixin;
+            0      20     1 source   Lnet/minecraft/class_1282;
+            0      20     2    ci   Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;
+    RuntimeVisibleAnnotations:
+      0: #118(#74=[s#75],#76=[@#77(#7=s#78,#79=s#119)])
+        org.spongepowered.asm.mixin.injection.Inject(
+          method=["method_6078(Lnet/minecraft/class_1282;)V"]
+          at=[@org.spongepowered.asm.mixin.injection.At(
+            value="INVOKE"
+            target="Lnet/minecraft/class_1937;method_8421(Lnet/minecraft/class_1297;B)V"
+          )]
+        )
+    MethodParameters:
+      Name                           Flags
+      source
+      ci
+
+  boolean beforeEntityKilled(net.minecraft.class_1309, net.minecraft.class_3218, net.minecraft.class_1282, float);
+    descriptor: (Lnet/minecraft/class_1309;Lnet/minecraft/class_3218;Lnet/minecraft/class_1282;F)Z
+    flags: (0x0000)
+    Code:
+      stack=4, locals=5, args_size=5
+         0: aload_0
+         1: invokevirtual #141                // Method method_29504:()Z
+         4: ifeq          32
+         7: getstatic     #144                // Field net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents.ALLOW_DEATH:Lnet/fabricmc/fabric/api/event/Event;
+        10: invokevirtual #102                // Method net/fabricmc/fabric/api/event/Event.invoker:()Ljava/lang/Object;
+        13: checkcast     #20                 // class net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AllowDeath
+        16: aload_1
+        17: aload_3
+        18: fload         4
+        20: invokeinterface #148,  4          // InterfaceMethod net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AllowDeath.allowDeath:(Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;F)Z
+        25: ifeq          32
+        28: iconst_1
+        29: goto          33
+        32: iconst_0
+        33: ireturn
+      StackMapTable: number_of_entries = 2
+        frame_type = 32 /* same */
+        frame_type = 64 /* same_locals_1_stack_item */
+          stack = [ int ]
+      LineNumberTable:
+        line 77: 0
+      LocalVariableTable:
+        Start  Length  Slot  Name   Signature
+            0      34     0  this   Lnet/fabricmc/fabric/mixin/entity/event/LivingEntityMixin;
+            0      34     1 livingEntity   Lnet/minecraft/class_1309;
+            0      34     2 world   Lnet/minecraft/class_3218;
+            0      34     3 source   Lnet/minecraft/class_1282;
+            0      34     4 amount   F
+    RuntimeVisibleAnnotations:
+      0: #135(#74=[s#136],#76=@#77(#7=s#78,#79=s#137,#138=I#139))
+        org.spongepowered.asm.mixin.injection.Redirect(
+          method=["method_64397(Lnet/minecraft/class_3218;Lnet/minecraft/class_1282;F)Z"]
+          at=@org.spongepowered.asm.mixin.injection.At(
+            value="INVOKE"
+            target="Lnet/minecraft/class_1309;method_29504()Z"
+            ordinal=1
+          )
+        )
+    MethodParameters:
+      Name                           Flags
+      livingEntity
+      world
+      source
+      amount
+
+  private void beforeDamage(net.minecraft.class_3218, net.minecraft.class_1282, float, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<java.lang.Boolean>);
+    descriptor: (Lnet/minecraft/class_3218;Lnet/minecraft/class_1282;FLorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V
+    flags: (0x0002) ACC_PRIVATE
+    Code:
+      stack=4, locals=5, args_size=5
+         0: getstatic     #158                // Field net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents.ALLOW_DAMAGE:Lnet/fabricmc/fabric/api/event/Event;
+         3: invokevirtual #102                // Method net/fabricmc/fabric/api/event/Event.invoker:()Ljava/lang/Object;
+         6: checkcast     #23                 // class net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AllowDamage
+         9: aload_0
+        10: checkcast     #124                // class net/minecraft/class_1309
+        13: aload_2
+        14: fload_3
+        15: invokeinterface #161,  4          // InterfaceMethod net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AllowDamage.allowDamage:(Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;F)Z
+        20: ifne          32
+        23: aload         4
+        25: iconst_0
+        26: invokestatic  #165                // Method java/lang/Boolean.valueOf:(Z)Ljava/lang/Boolean;
+        29: invokevirtual #171                // Method org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable.setReturnValue:(Ljava/lang/Object;)V
+        32: return
+      StackMapTable: number_of_entries = 1
+        frame_type = 32 /* same */
+      LineNumberTable:
+        line 82: 0
+        line 83: 23
+        line 85: 32
+      LocalVariableTable:
+        Start  Length  Slot  Name   Signature
+            0      33     0  this   Lnet/fabricmc/fabric/mixin/entity/event/LivingEntityMixin;
+            0      33     1 world   Lnet/minecraft/class_3218;
+            0      33     2 source   Lnet/minecraft/class_1282;
+            0      33     3 amount   F
+            0      33     4   cir   Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;
+      LocalVariableTypeTable:
+        Start  Length  Slot  Name   Signature
+            0      33     4   cir   Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Ljava/lang/Boolean;>;
+    Signature: #152                         // (Lnet/minecraft/class_3218;Lnet/minecraft/class_1282;FLorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Ljava/lang/Boolean;>;)V
+    RuntimeVisibleAnnotations:
+      0: #118(#74=[s#136],#76=[@#77(#7=s#78,#79=s#154)],#155=Z#139)
+        org.spongepowered.asm.mixin.injection.Inject(
+          method=["method_64397(Lnet/minecraft/class_3218;Lnet/minecraft/class_1282;F)Z"]
+          at=[@org.spongepowered.asm.mixin.injection.At(
+            value="INVOKE"
+            target="Lnet/minecraft/class_1309;method_6113()Z"
+          )]
+          cancellable=true
+        )
+    MethodParameters:
+      Name                           Flags
+      world
+      source
+      amount
+      cir
+
+  private void afterDamage(net.minecraft.class_3218, net.minecraft.class_1282, float, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<java.lang.Boolean>, float, boolean);
+    descriptor: (Lnet/minecraft/class_3218;Lnet/minecraft/class_1282;FLorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;FZ)V
+    flags: (0x0002) ACC_PRIVATE
+    Code:
+      stack=6, locals=7, args_size=7
+         0: aload_0
+         1: invokevirtual #141                // Method method_29504:()Z
+         4: ifne          31
+         7: getstatic     #184                // Field net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents.AFTER_DAMAGE:Lnet/fabricmc/fabric/api/event/Event;
+        10: invokevirtual #102                // Method net/fabricmc/fabric/api/event/Event.invoker:()Ljava/lang/Object;
+        13: checkcast     #26                 // class net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AfterDamage
+        16: aload_0
+        17: checkcast     #124                // class net/minecraft/class_1309
+        20: aload_2
+        21: fload         5
+        23: fload_3
+        24: iload         6
+        26: invokeinterface #187,  6          // InterfaceMethod net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AfterDamage.afterDamage:(Lnet/minecraft/class_1309;Lnet/minecraft/class_1282;FFZ)V
+        31: return
+      StackMapTable: number_of_entries = 1
+        frame_type = 31 /* same */
+      LineNumberTable:
+        line 89: 0
+        line 90: 7
+        line 92: 31
+      LocalVariableTable:
+        Start  Length  Slot  Name   Signature
+            0      32     0  this   Lnet/fabricmc/fabric/mixin/entity/event/LivingEntityMixin;
+            0      32     1 world   Lnet/minecraft/class_3218;
+            0      32     2 source   Lnet/minecraft/class_1282;
+            0      32     3 amount   F
+            0      32     4   cir   Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;
+            0      32     5 dealt   F
+            0      32     6 blocked   Z
+      LocalVariableTypeTable:
+        Start  Length  Slot  Name   Signature
+            0      32     4   cir   Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Ljava/lang/Boolean;>;
+    Signature: #176                         // (Lnet/minecraft/class_3218;Lnet/minecraft/class_1282;FLorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Ljava/lang/Boolean;>;FZ)V
+    RuntimeVisibleAnnotations:
+      0: #118(#74=[s#136],#76=[@#77(#7=s#179)])
+        org.spongepowered.asm.mixin.injection.Inject(
+          method=["method_64397(Lnet/minecraft/class_3218;Lnet/minecraft/class_1282;F)Z"]
+          at=[@org.spongepowered.asm.mixin.injection.At(
+            value="TAIL"
+          )]
+        )
+    RuntimeInvisibleParameterAnnotations:
+      parameter 0:
+      parameter 1:
+      parameter 2:
+      parameter 3:
+      parameter 4:
+        0: #180(#138=I#139)
+          com.llamalad7.mixinextras.sugar.Local(
+            ordinal=1
+          )
+      parameter 5:
+        0: #180(#138=I#181)
+          com.llamalad7.mixinextras.sugar.Local(
+            ordinal=0
+          )
+    MethodParameters:
+      Name                           Flags
+      world
+      source
+      amount
+      cir
+      dealt
+      blocked
+
+  private void onSleep(net.minecraft.class_2338, org.spongepowered.asm.mixin.injection.callback.CallbackInfo);
+    descriptor: (Lnet/minecraft/class_2338;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V
+    flags: (0x0002) ACC_PRIVATE
+    Code:
+      stack=3, locals=3, args_size=3
+         0: getstatic     #196                // Field net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents.START_SLEEPING:Lnet/fabricmc/fabric/api/event/Event;
+         3: invokevirtual #102                // Method net/fabricmc/fabric/api/event/Event.invoker:()Ljava/lang/Object;
+         6: checkcast     #29                 // class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$StartSleeping
+         9: aload_0
+        10: checkcast     #124                // class net/minecraft/class_1309
+        13: aload_1
+        14: invokeinterface #200,  3          // InterfaceMethod net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$StartSleeping.onStartSleeping:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;)V
+        19: return
+      LineNumberTable:
+        line 96: 0
+        line 97: 19
+      LocalVariableTable:
+        Start  Length  Slot  Name   Signature
+            0      20     0  this   Lnet/fabricmc/fabric/mixin/entity/event/LivingEntityMixin;
+            0      20     1   pos   Lnet/minecraft/class_2338;
+            0      20     2  info   Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;
+    RuntimeVisibleAnnotations:
+      0: #118(#74=[s#192],#76=[@#77(#7=s#193)])
+        org.spongepowered.asm.mixin.injection.Inject(
+          method=["method_18403(Lnet/minecraft/class_2338;)V"]
+          at=[@org.spongepowered.asm.mixin.injection.At(
+            value="RETURN"
+          )]
+        )
+    MethodParameters:
+      Name                           Flags
+      pos
+      info
+
+  private void onWakeUp(org.spongepowered.asm.mixin.injection.callback.CallbackInfo);
+    descriptor: (Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V
+    flags: (0x0002) ACC_PRIVATE
+    Code:
+      stack=3, locals=3, args_size=2
+         0: aload_0
+         1: invokevirtual #207                // Method method_18398:()Ljava/util/Optional;
+         4: aconst_null
+         5: invokevirtual #213                // Method java/util/Optional.orElse:(Ljava/lang/Object;)Ljava/lang/Object;
+         8: checkcast     #215                // class net/minecraft/class_2338
+        11: astore_2
+        12: aload_2
+        13: ifnull        35
+        16: getstatic     #218                // Field net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents.STOP_SLEEPING:Lnet/fabricmc/fabric/api/event/Event;
+        19: invokevirtual #102                // Method net/fabricmc/fabric/api/event/Event.invoker:()Ljava/lang/Object;
+        22: checkcast     #34                 // class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$StopSleeping
+        25: aload_0
+        26: checkcast     #124                // class net/minecraft/class_1309
+        29: aload_2
+        30: invokeinterface #221,  3          // InterfaceMethod net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$StopSleeping.onStopSleeping:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;)V
+        35: return
+      StackMapTable: number_of_entries = 1
+        frame_type = 252 /* append */
+          offset_delta = 35
+          locals = [ class net/minecraft/class_2338 ]
+      LineNumberTable:
+        line 101: 0
+        line 104: 12
+        line 105: 16
+        line 107: 35
+      LocalVariableTable:
+        Start  Length  Slot  Name   Signature
+            0      36     0  this   Lnet/fabricmc/fabric/mixin/entity/event/LivingEntityMixin;
+            0      36     1  info   Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;
+           12      24     2 sleepingPos   Lnet/minecraft/class_2338;
+    RuntimeVisibleAnnotations:
+      0: #118(#74=[s#204],#76=[@#77(#7=s#205)])
+        org.spongepowered.asm.mixin.injection.Inject(
+          method=["method_18400()V"]
+          at=[@org.spongepowered.asm.mixin.injection.At(
+            value="HEAD"
+          )]
+        )
+    MethodParameters:
+      Name                           Flags
+      info
+
+  private void onIsSleepingInBed(net.minecraft.class_2338, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<java.lang.Boolean>);
+    descriptor: (Lnet/minecraft/class_2338;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V
+    flags: (0x0002) ACC_PRIVATE
+    Code:
+      stack=5, locals=5, args_size=3
+         0: aload_0
+         1: checkcast     #124                // class net/minecraft/class_1309
+         4: invokevirtual #232                // Method net/minecraft/class_1309.method_73183:()Lnet/minecraft/class_1937;
+         7: aload_1
+         8: invokevirtual #238                // Method net/minecraft/class_1937.method_8320:(Lnet/minecraft/class_2338;)Lnet/minecraft/class_2680;
+        11: astore_3
+        12: getstatic     #241                // Field net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents.ALLOW_BED:Lnet/fabricmc/fabric/api/event/Event;
+        15: invokevirtual #102                // Method net/fabricmc/fabric/api/event/Event.invoker:()Ljava/lang/Object;
+        18: checkcast     #37                 // class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$AllowBed
+        21: aload_0
+        22: checkcast     #124                // class net/minecraft/class_1309
+        25: aload_1
+        26: aload_3
+        27: aload_2
+        28: invokevirtual #244                // Method org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable.getReturnValueZ:()Z
+        31: invokeinterface #248,  5          // InterfaceMethod net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$AllowBed.allowBed:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;Z)Lnet/minecraft/class_1269;
+        36: astore        4
+        38: aload         4
+        40: getstatic     #252                // Field net/minecraft/class_1269.field_5811:Lnet/minecraft/class_1269$class_9859;
+        43: if_acmpeq     60
+        46: aload_2
+        47: aload         4
+        49: invokeinterface #255,  1          // InterfaceMethod net/minecraft/class_1269.method_23665:()Z
+        54: invokestatic  #165                // Method java/lang/Boolean.valueOf:(Z)Ljava/lang/Boolean;
+        57: invokevirtual #171                // Method org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable.setReturnValue:(Ljava/lang/Object;)V
+        60: return
+      StackMapTable: number_of_entries = 1
+        frame_type = 253 /* append */
+          offset_delta = 60
+          locals = [ class net/minecraft/class_2680, class net/minecraft/class_1269 ]
+      LineNumberTable:
+        line 112: 0
+        line 113: 12
+        line 115: 38
+        line 116: 46
+        line 118: 60
+      LocalVariableTable:
+        Start  Length  Slot  Name   Signature
+            0      61     0  this   Lnet/fabricmc/fabric/mixin/entity/event/LivingEntityMixin;
+            0      61     1 sleepingPos   Lnet/minecraft/class_2338;
+            0      61     2  info   Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;
+           12      49     3 bedState   Lnet/minecraft/class_2680;
+           38      23     4 result   Lnet/minecraft/class_1269;
+      LocalVariableTypeTable:
+        Start  Length  Slot  Name   Signature
+            0      61     2  info   Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Ljava/lang/Boolean;>;
+    Signature: #225                         // (Lnet/minecraft/class_2338;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Ljava/lang/Boolean;>;)V
+    RuntimeVisibleAnnotations:
+      0: #118(#74=[s#226],#76=[@#77(#7=s#193)],#155=Z#139)
+        org.spongepowered.asm.mixin.injection.Inject(
+          method=["method_18405(Lnet/minecraft/class_2338;)Ljava/lang/Boolean;"]
+          at=[@org.spongepowered.asm.mixin.injection.At(
+            value="RETURN"
+          )]
+          cancellable=true
+        )
+    RuntimeInvisibleAnnotations:
+      0: #227(#7=s#228)
+        org.spongepowered.asm.mixin.Dynamic(
+          value="method_18405: Synthetic lambda body for Optional.map in isSleepingInBed"
+        )
+    MethodParameters:
+      Name                           Flags
+      sleepingPos
+      info
+
+  private net.minecraft.class_2350 onGetSleepingDirection(net.minecraft.class_1922, net.minecraft.class_2338, com.llamalad7.mixinextras.injector.wrapoperation.Operation<net.minecraft.class_2350>);
+    descriptor: (Lnet/minecraft/class_1922;Lnet/minecraft/class_2338;Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;)Lnet/minecraft/class_2350;
+    flags: (0x0002) ACC_PRIVATE
+    Code:
+      stack=5, locals=5, args_size=4
+         0: aload_3
+         1: iconst_2
+         2: anewarray     #4                  // class java/lang/Object
+         5: dup
+         6: iconst_0
+         7: aload_1
+         8: aastore
+         9: dup
+        10: iconst_1
+        11: aload_2
+        12: aastore
+        13: invokeinterface #87,  2           // InterfaceMethod com/llamalad7/mixinextras/injector/wrapoperation/Operation.call:([Ljava/lang/Object;)Ljava/lang/Object;
+        18: checkcast     #268                // class net/minecraft/class_2350
+        21: astore        4
+        23: getstatic     #271                // Field net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents.MODIFY_SLEEPING_DIRECTION:Lnet/fabricmc/fabric/api/event/Event;
+        26: invokevirtual #102                // Method net/fabricmc/fabric/api/event/Event.invoker:()Ljava/lang/Object;
+        29: checkcast     #45                 // class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$ModifySleepingDirection
+        32: aload_0
+        33: checkcast     #124                // class net/minecraft/class_1309
+        36: aload_2
+        37: aload         4
+        39: invokeinterface #275,  4          // InterfaceMethod net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$ModifySleepingDirection.modifySleepDirection:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;Lnet/minecraft/class_2350;)Lnet/minecraft/class_2350;
+        44: areturn
+      LineNumberTable:
+        line 122: 0
+        line 123: 23
+      LocalVariableTable:
+        Start  Length  Slot  Name   Signature
+            0      45     0  this   Lnet/fabricmc/fabric/mixin/entity/event/LivingEntityMixin;
+            0      45     1 world   Lnet/minecraft/class_1922;
+            0      45     2 sleepingPos   Lnet/minecraft/class_2338;
+            0      45     3 operation   Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;
+           23      22     4 sleepingDirection   Lnet/minecraft/class_2350;
+      LocalVariableTypeTable:
+        Start  Length  Slot  Name   Signature
+            0      45     3 operation   Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation<Lnet/minecraft/class_2350;>;
+    Signature: #263                         // (Lnet/minecraft/class_1922;Lnet/minecraft/class_2338;Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation<Lnet/minecraft/class_2350;>;)Lnet/minecraft/class_2350;
+    RuntimeVisibleAnnotations:
+      0: #73(#74=[s#265],#76=[@#77(#7=s#78,#79=s#266)])
+        com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(
+          method=["method_18401()Lnet/minecraft/class_2350;"]
+          at=[@org.spongepowered.asm.mixin.injection.At(
+            value="INVOKE"
+            target="Lnet/minecraft/class_2244;method_18476(Lnet/minecraft/class_1922;Lnet/minecraft/class_2338;)Lnet/minecraft/class_2350;"
+          )]
+        )
+    MethodParameters:
+      Name                           Flags
+      world
+      sleepingPos
+      operation
+
+  private net.minecraft.class_2680 modifyBedForOccupiedState(net.minecraft.class_2680, net.minecraft.class_2338);
+    descriptor: (Lnet/minecraft/class_2680;Lnet/minecraft/class_2338;)Lnet/minecraft/class_2680;
+    flags: (0x0002) ACC_PRIVATE
+    Code:
+      stack=5, locals=4, args_size=3
+         0: getstatic     #241                // Field net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents.ALLOW_BED:Lnet/fabricmc/fabric/api/event/Event;
+         3: invokevirtual #102                // Method net/fabricmc/fabric/api/event/Event.invoker:()Ljava/lang/Object;
+         6: checkcast     #37                 // class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$AllowBed
+         9: aload_0
+        10: checkcast     #124                // class net/minecraft/class_1309
+        13: aload_2
+        14: aload_1
+        15: aload_1
+        16: invokevirtual #291                // Method net/minecraft/class_2680.method_26204:()Lnet/minecraft/class_2248;
+        19: instanceof    #293                // class net/minecraft/class_2244
+        22: invokeinterface #248,  5          // InterfaceMethod net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$AllowBed.allowBed:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;Z)Lnet/minecraft/class_1269;
+        27: astore_3
+        28: aload_3
+        29: invokeinterface #255,  1          // InterfaceMethod net/minecraft/class_1269.method_23665:()Z
+        34: ifeq          46
+        37: getstatic     #299                // Field net/minecraft/class_2246.field_10069:Lnet/minecraft/class_2248;
+        40: invokevirtual #305                // Method net/minecraft/class_2248.method_9564:()Lnet/minecraft/class_2680;
+        43: goto          47
+        46: aload_1
+        47: areturn
+      StackMapTable: number_of_entries = 2
+        frame_type = 252 /* append */
+          offset_delta = 46
+          locals = [ class net/minecraft/class_1269 ]
+        frame_type = 64 /* same_locals_1_stack_item */
+          stack = [ class net/minecraft/class_2680 ]
+      LineNumberTable:
+        line 131: 0
+        line 134: 28
+      LocalVariableTable:
+        Start  Length  Slot  Name   Signature
+            0      48     0  this   Lnet/fabricmc/fabric/mixin/entity/event/LivingEntityMixin;
+            0      48     1 state   Lnet/minecraft/class_2680;
+            0      48     2 sleepingPos   Lnet/minecraft/class_2338;
+           28      20     3 result   Lnet/minecraft/class_1269;
+    RuntimeVisibleAnnotations:
+      0: #283(#74=[s#284,s#192],#76=@#77(#7=s#285,#79=s#286))
+        org.spongepowered.asm.mixin.injection.ModifyVariable(
+          method=["method_18404(Lnet/minecraft/class_2338;)V","method_18403(Lnet/minecraft/class_2338;)V"]
+          at=@org.spongepowered.asm.mixin.injection.At(
+            value="INVOKE_ASSIGN"
+            target="Lnet/minecraft/class_1937;method_8320(Lnet/minecraft/class_2338;)Lnet/minecraft/class_2680;"
+          )
+        )
+    RuntimeInvisibleAnnotations:
+      0: #227(#7=s#287)
+        org.spongepowered.asm.mixin.Dynamic(
+          value="method_18404: Synthetic lambda body for Optional.ifPresent in wakeUp"
+        )
+    MethodParameters:
+      Name                           Flags
+      state
+      sleepingPos
+
+  private boolean setOccupiedState(net.minecraft.class_1937, net.minecraft.class_2338, net.minecraft.class_2680, int);
+    descriptor: (Lnet/minecraft/class_1937;Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;I)Z
+    flags: (0x0002) ACC_PRIVATE
+    Code:
+      stack=5, locals=7, args_size=5
+         0: aload_1
+         1: aload_2
+         2: invokevirtual #238                // Method net/minecraft/class_1937.method_8320:(Lnet/minecraft/class_2338;)Lnet/minecraft/class_2680;
+         5: astore        5
+         7: aload_3
+         8: getstatic     #313                // Field net/minecraft/class_2244.field_9968:Lnet/minecraft/class_2746;
+        11: invokevirtual #317                // Method net/minecraft/class_2680.method_11654:(Lnet/minecraft/class_2769;)Ljava/lang/Comparable;
+        14: checkcast     #89                 // class java/lang/Boolean
+        17: invokevirtual #92                 // Method java/lang/Boolean.booleanValue:()Z
+        20: istore        6
+        22: getstatic     #320                // Field net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents.SET_BED_OCCUPATION_STATE:Lnet/fabricmc/fabric/api/event/Event;
+        25: invokevirtual #102                // Method net/fabricmc/fabric/api/event/Event.invoker:()Ljava/lang/Object;
+        28: checkcast     #48                 // class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$SetBedOccupationState
+        31: aload_0
+        32: checkcast     #124                // class net/minecraft/class_1309
+        35: aload_2
+        36: aload         5
+        38: iload         6
+        40: invokeinterface #324,  5          // InterfaceMethod net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$SetBedOccupationState.setBedOccupationState:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;Z)Z
+        45: ifeq          50
+        48: iconst_1
+        49: ireturn
+        50: aload         5
+        52: getstatic     #313                // Field net/minecraft/class_2244.field_9968:Lnet/minecraft/class_2746;
+        55: invokevirtual #328                // Method net/minecraft/class_2680.method_28498:(Lnet/minecraft/class_2769;)Z
+        58: ifeq          85
+        61: aload_1
+        62: aload_2
+        63: aload         5
+        65: getstatic     #313                // Field net/minecraft/class_2244.field_9968:Lnet/minecraft/class_2746;
+        68: iload         6
+        70: invokestatic  #165                // Method java/lang/Boolean.valueOf:(Z)Ljava/lang/Boolean;
+        73: invokevirtual #332                // Method net/minecraft/class_2680.method_11657:(Lnet/minecraft/class_2769;Ljava/lang/Comparable;)Ljava/lang/Object;
+        76: checkcast     #257                // class net/minecraft/class_2680
+        79: iload         4
+        81: invokevirtual #336                // Method net/minecraft/class_1937.method_8652:(Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;I)Z
+        84: ireturn
+        85: iconst_0
+        86: ireturn
+      StackMapTable: number_of_entries = 2
+        frame_type = 253 /* append */
+          offset_delta = 50
+          locals = [ class net/minecraft/class_2680, int ]
+        frame_type = 34 /* same */
+      LineNumberTable:
+        line 144: 0
+        line 145: 7
+        line 147: 22
+        line 148: 48
+        line 149: 50
+        line 152: 61
+        line 154: 85
+      LocalVariableTable:
+        Start  Length  Slot  Name   Signature
+            0      87     0  this   Lnet/fabricmc/fabric/mixin/entity/event/LivingEntityMixin;
+            0      87     1 world   Lnet/minecraft/class_1937;
+            0      87     2   pos   Lnet/minecraft/class_2338;
+            0      87     3 state   Lnet/minecraft/class_2680;
+            0      87     4 flags   I
+            7      80     5 originalState   Lnet/minecraft/class_2680;
+           22      65     6 occupied   Z
+    RuntimeVisibleAnnotations:
+      0: #135(#74=[s#284,s#192],#76=@#77(#7=s#78,#79=s#309))
+        org.spongepowered.asm.mixin.injection.Redirect(
+          method=["method_18404(Lnet/minecraft/class_2338;)V","method_18403(Lnet/minecraft/class_2338;)V"]
+          at=@org.spongepowered.asm.mixin.injection.At(
+            value="INVOKE"
+            target="Lnet/minecraft/class_1937;method_8652(Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;I)Z"
+          )
+        )
+    RuntimeInvisibleAnnotations:
+      0: #227(#7=s#287)
+        org.spongepowered.asm.mixin.Dynamic(
+          value="method_18404: Synthetic lambda body for Optional.ifPresent in wakeUp"
+        )
+    MethodParameters:
+      Name                           Flags
+      world
+      pos
+      state
+      flags
+
+  private java.util.Optional<net.minecraft.class_243> modifyWakeUpPosition(net.minecraft.class_1299<?>, net.minecraft.class_1941, net.minecraft.class_2338, net.minecraft.class_2350, float);
+    descriptor: (Lnet/minecraft/class_1299;Lnet/minecraft/class_1941;Lnet/minecraft/class_2338;Lnet/minecraft/class_2350;F)Ljava/util/Optional;
+    flags: (0x0002) ACC_PRIVATE
+    Code:
+      stack=6, locals=9, args_size=6
+         0: invokestatic  #350                // Method java/util/Optional.empty:()Ljava/util/Optional;
+         3: astore        6
+         5: aload_2
+         6: aload_3
+         7: invokeinterface #353,  2          // InterfaceMethod net/minecraft/class_1941.method_8320:(Lnet/minecraft/class_2338;)Lnet/minecraft/class_2680;
+        12: astore        7
+        14: aload         7
+        16: invokevirtual #291                // Method net/minecraft/class_2680.method_26204:()Lnet/minecraft/class_2248;
+        19: instanceof    #293                // class net/minecraft/class_2244
+        22: ifeq          37
+        25: aload_1
+        26: aload_2
+        27: aload_3
+        28: aload         4
+        30: fload         5
+        32: invokestatic  #356                // Method net/minecraft/class_2244.method_9484:(Lnet/minecraft/class_1299;Lnet/minecraft/class_1941;Lnet/minecraft/class_2338;Lnet/minecraft/class_2350;F)Ljava/util/Optional;
+        35: astore        6
+        37: getstatic     #359                // Field net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents.MODIFY_WAKE_UP_POSITION:Lnet/fabricmc/fabric/api/event/Event;
+        40: invokevirtual #102                // Method net/fabricmc/fabric/api/event/Event.invoker:()Ljava/lang/Object;
+        43: checkcast     #51                 // class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$ModifyWakeUpPosition
+        46: aload_0
+        47: checkcast     #124                // class net/minecraft/class_1309
+        50: aload_3
+        51: aload         7
+        53: aload         6
+        55: aconst_null
+        56: invokevirtual #213                // Method java/util/Optional.orElse:(Ljava/lang/Object;)Ljava/lang/Object;
+        59: checkcast     #361                // class net/minecraft/class_243
+        62: invokeinterface #364,  5          // InterfaceMethod net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$ModifyWakeUpPosition.modifyWakeUpPosition:(Lnet/minecraft/class_1309;Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;Lnet/minecraft/class_243;)Lnet/minecraft/class_243;
+        67: astore        8
+        69: aload         8
+        71: invokestatic  #368                // Method java/util/Optional.ofNullable:(Ljava/lang/Object;)Ljava/util/Optional;
+        74: areturn
+      StackMapTable: number_of_entries = 1
+        frame_type = 253 /* append */
+          offset_delta = 37
+          locals = [ class java/util/Optional, class net/minecraft/class_2680 ]
+      LineNumberTable:
+        line 161: 0
+        line 162: 5
+        line 164: 14
+        line 165: 25
+        line 168: 37
+        line 169: 69
+      LocalVariableTable:
+        Start  Length  Slot  Name   Signature
+            0      75     0  this   Lnet/fabricmc/fabric/mixin/entity/event/LivingEntityMixin;
+            0      75     1  type   Lnet/minecraft/class_1299;
+            0      75     2 world   Lnet/minecraft/class_1941;
+            0      75     3   pos   Lnet/minecraft/class_2338;
+            0      75     4 direction   Lnet/minecraft/class_2350;
+            0      75     5   yaw   F
+            5      70     6 original   Ljava/util/Optional;
+           14      61     7 bedState   Lnet/minecraft/class_2680;
+           69       6     8 newPos   Lnet/minecraft/class_243;
+      LocalVariableTypeTable:
+        Start  Length  Slot  Name   Signature
+            0      75     1  type   Lnet/minecraft/class_1299<*>;
+            5      70     6 original   Ljava/util/Optional<Lnet/minecraft/class_243;>;
+    Signature: #343                         // (Lnet/minecraft/class_1299<*>;Lnet/minecraft/class_1941;Lnet/minecraft/class_2338;Lnet/minecraft/class_2350;F)Ljava/util/Optional<Lnet/minecraft/class_243;>;
+    RuntimeVisibleAnnotations:
+      0: #135(#74=[s#284],#76=@#77(#7=s#78,#79=s#347))
+        org.spongepowered.asm.mixin.injection.Redirect(
+          method=["method_18404(Lnet/minecraft/class_2338;)V"]
+          at=@org.spongepowered.asm.mixin.injection.At(
+            value="INVOKE"
+            target="Lnet/minecraft/class_2244;method_9484(Lnet/minecraft/class_1299;Lnet/minecraft/class_1941;Lnet/minecraft/class_2338;Lnet/minecraft/class_2350;F)Ljava/util/Optional;"
+          )
+        )
+    RuntimeInvisibleAnnotations:
+      0: #227(#7=s#287)
+        org.spongepowered.asm.mixin.Dynamic(
+          value="method_18404: Synthetic lambda body for Optional.ifPresent in wakeUp"
+        )
+    MethodParameters:
+      Name                           Flags
+      type
+      world
+      pos
+      direction
+      yaw
+}
+InnerClasses:
+  public static #13= #10 of #12;          // AfterKilledOtherEntity=class net/fabricmc/fabric/api/entity/event/v1/ServerEntityCombatEvents$AfterKilledOtherEntity of class net/fabricmc/fabric/api/entity/event/v1/ServerEntityCombatEvents
+  public static #18= #15 of #17;          // AfterDeath=class net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AfterDeath of class net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents
+  public static #21= #20 of #17;          // AllowDeath=class net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AllowDeath of class net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents
+  public static #24= #23 of #17;          // AllowDamage=class net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AllowDamage of class net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents
+  public static #27= #26 of #17;          // AfterDamage=class net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents$AfterDamage of class net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents
+  public static #32= #29 of #31;          // StartSleeping=class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$StartSleeping of class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents
+  public static #35= #34 of #31;          // StopSleeping=class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$StopSleeping of class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents
+  public static #38= #37 of #31;          // AllowBed=class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$AllowBed of class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents
+  public static final #43= #40 of #42;    // class_9859=class net/minecraft/class_1269$class_9859 of class net/minecraft/class_1269
+  public static #46= #45 of #31;          // ModifySleepingDirection=class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$ModifySleepingDirection of class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents
+  public static #49= #48 of #31;          // SetBedOccupationState=class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$SetBedOccupationState of class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents
+  public static #52= #51 of #31;          // ModifyWakeUpPosition=class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents$ModifyWakeUpPosition of class net/fabricmc/fabric/api/entity/event/v1/EntitySleepEvents
+SourceFile: "LivingEntityMixin.java"
+RuntimeInvisibleAnnotations:
+  0: #6(#7=[c#8])
+    org.spongepowered.asm.mixin.Mixin(
+      value=[class Lnet/minecraft/class_1309;]
+    )

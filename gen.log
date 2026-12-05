@@ -1,0 +1,25 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+
+> Configure project :
+Fabric Loom: 1.14.10
+Failed to find class (net/minecraft/server/packs/resources/Resource) to add injected interfaces from mod(s) (fabric-resource-loader-v1)
+
+> Task :validateAccessWidener NO-SOURCE
+
+> Task :genSourcesWithVineflower
+Decompile cache stats: 0 hits, 6622 misses
+
+> Task :genSources
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796434148187.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/scriptedsmp/scriptedsmp/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.2.0/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 2m 47s
+1 actionable task: 1 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.2.0/userguide/configuration_cache_enabling.html

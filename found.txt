@@ -1,0 +1,8 @@
+/home/runner/work/scriptedsmp/scriptedsmp/.gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-merged-b00516cda8/1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.3-v2/minecraft-merged-b00516cda8-1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.3-v2-sources.jar
+/home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-9.2.0/lib/plugins/gradle-resources-sftp-9.2.0.jar
+/home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-9.2.0/lib/plugins/gradle-resources-s3-9.2.0.jar
+/home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-9.2.0/lib/plugins/gradle-resources-gcs-9.2.0.jar
+/home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-9.2.0/lib/gradle-resources-9.2.0.jar
+/home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-9.2.0/lib/gradle-resources-http-9.2.0.jar
+/home/runner/work/scriptedsmp/scriptedsmp/.gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-merged-b00516cda8/1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.3-v2/minecraft-merged-b00516cda8-1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.3-v2-sources.jar
+MC sources: /home/runner/work/scriptedsmp/scriptedsmp/.gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-merged-b00516cda8/1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.3-v2/minecraft-merged-b00516cda8-1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.3-v2-sources.jar
