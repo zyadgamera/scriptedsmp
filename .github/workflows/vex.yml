@@ -38,6 +38,18 @@ jobs:
           find x -name "*.json" -o -name "*.toml" -o -name "*.yml" | head -50 > /tmp/out/data-files.txt
           for f in $(find x -name "kits*" -o -name "*kit*.json" | head -10); do cp "$f" /tmp/out/ 2>/dev/null || true; done
           cp vexbot.jar /tmp/out/vexbot.jar
+      - name: Decompile
+        run: |
+          cd /tmp/vb
+          curl -sL https://repo.maven.apache.org/maven2/org/vineflower/vineflower/1.11.1/vineflower-1.11.1.jar -o vf.jar
+          ls -la vf.jar > /tmp/out/vf.txt
+          mkdir -p dec
+          java -Xmx5g -jar vf.jar -dgs=1 -mpm=60 x/vexbot dec > /tmp/out/vf.log 2>&1 || true
+          tail -5 /tmp/out/vf.log >> /tmp/out/vf.txt
+          mkdir -p /tmp/out/src && cp -r dec/* /tmp/out/src/ 2>/dev/null || true
+          find /tmp/out/src -type f | head -300 > /tmp/out/src-files.txt
+          du -sh /tmp/out/src >> /tmp/out/vf.txt
+          rm -f /tmp/out/vexbot.jar /tmp/out/*.javap.txt
       - name: Push
         run: |
           git config user.name github-actions
