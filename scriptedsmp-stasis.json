@@ -1,0 +1,10 @@
+{
+  "minecraft:overworld|50|80|50": {
+    "dim": "minecraft:overworld",
+    "x": 50,
+    "y": 80,
+    "z": 50,
+    "pearl": "a7a04d12-1ebe-45ea-a2a0-24ebeb458b39",
+    "ready": false
+  }
+}

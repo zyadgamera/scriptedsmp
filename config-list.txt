@@ -1,0 +1,10 @@
+scriptedsmp-immortal.json
+scriptedsmp-keepinv.json
+scriptedsmp-profiles.json
+scriptedsmp-settings.json
+scriptedsmp-stasis.json
+vexbot-blocked.json
+vexbot-extensions.txt
+vexbot-install-id.txt
+vexbot_nameids.json
+vexbot_noaccount.json

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "scriptedsmp",
+  "version": "1.1.0",
+  "name": "ScriptedSMP",
+  "description": "Immortality, nicknames, skins, vexbot kit horns and a custom death sound.",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.scriptedsmp.ScriptedSmp"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "mixins": [
+    "scriptedsmp.mixins.json"
+  ]
+}
