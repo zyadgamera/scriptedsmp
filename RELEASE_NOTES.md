@@ -1,8 +1,13 @@
-# ScriptedSMP 1.1.0 (Fabric 1.21.11)
+# ScriptedSMP 1.2.0 (Fabric 1.21.11)
 
 Needs: Fabric Loader 0.18.2+, Fabric API 0.139.4+1.21.11. VexBot is optional but required for `/smp null` and kit horns.
 
-## Fixes
+## 1.2.0 changes
+- **Skins and nicks update live.** `/smp skin` and `/smp nick` now refresh instantly for everyone, including your own skin, with no rejoin. (Your own client keeps the old skin cached, so you get a quick same-world respawn packet.)
+- **Stasis chamber has no surrounding blocks.** `/smp stasis <x y z> true` now only places the 8-deep shaft: trapdoor on top with the pressure plate on it, an empty drop, soul sand at the bottom, and your pearl. No stone bricks, no water, no platform. You arrive at the coordinates next to the shaft.
+- **Kit horns put the bots in the "antagonists" team.** Blowing a horn switches on VexBot's team mass-spawn, makes sure the team exists, and spawns the bots straight into it so you can control them. VexBot's errors (like an unknown kit) now show to the horn blower instead of being hidden.
+
+## 1.1.0 fixes
 - **Totems now pop with immortality.** Immortality used to cancel the death before vanilla could use the totem. Now a held totem is used first; immortality only takes over when there is no totem (or for damage a totem can't stop, like `/kill` and the void).
 - **Death sound is now the Unstable SMP one** ("Wither Released", `entity.wither.spawn`) instead of the wither death scream.
 - **`/smp null <amount>`** works again. It runs the real VexBot command `vexbot null portalspawn ~ ~ ~ <amount>` (falls back to the old `nullportalspawn` spelling if your VexBot is older). Amount is 1-500.
