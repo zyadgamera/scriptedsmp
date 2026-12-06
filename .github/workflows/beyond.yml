@@ -1,0 +1,44 @@
+name: beyond-the-overworld
+on:
+  push:
+    branches: [main]
+    paths: ['beyond/**', '.github/workflows/beyond.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  beyond:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 9.2.0 }
+      - name: Build
+        id: build
+        continue-on-error: true
+        run: cd beyond && gradle build --stacktrace --console=plain > /tmp/beyond-build.log 2>&1
+      - name: Upload jar as artifact
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: beyond-the-overworld-final-version
+          path: beyond/build/libs/beyond-the-overworld-final-version.jar
+      - name: Save log and jar to buildlog-beyond branch
+        if: always()
+        run: |
+          mkdir -p /tmp/out
+          cp /tmp/beyond-build.log /tmp/out/build.log || echo "no log" > /tmp/out/build.log
+          cp beyond/build/libs/*.jar /tmp/out/ 2>/dev/null || true
+          git config user.name github-actions
+          git config user.email actions@users.noreply.github.com
+          git checkout --orphan buildlog-beyond
+          git rm -rf . -q || true
+          cp /tmp/out/* .
+          git add -A
+          git commit -q -m "beyond build"
+          git push -f origin buildlog-beyond
+      - name: Fail if build failed
+        if: steps.build.outcome == 'failure'
+        run: exit 1

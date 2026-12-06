@@ -1,0 +1,18 @@
+# Beyond the Overworld - config
+
+# Saved by /smp immortality and /smp keepinv (UUIDs)
+immortal: []
+keepinv: []
+
+spleef:
+  # platform half-size: 20 -> a 41 x 41 snow platform (the old one was 13 x 13). Allowed 6-40.
+  radius: 20
+
+manhunt:
+  # how far from 0,0 the random structure may be
+  range: 50000
+  # with teleport on, speedrunners spawn this far from the structure (never closer than 100)
+  runner-min-distance: 100
+  runner-max-distance: 125
+  # hunters spawn this many blocks FARTHER than the speedrunners, so the runners reach the structure first
+  hunter-extra-distance: 90
