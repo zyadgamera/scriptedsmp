@@ -66,6 +66,13 @@ public final class FlowerGenerator extends ChunkGenerator {
 
                 data.setBlock(lx, minY, lz, Material.BEDROCK);
                 if (g - 4 >= minY + 1) data.setRegion(lx, minY + 1, lz, lx + 1, g - 3, lz + 1, Material.STONE);
+                if (c.zone == Terrain.Zone.WITHERED) {
+                    // the original withered underground: a few netherrack flecks in the deep stone
+                    int top50 = Math.min(minY + 50, g - 4);
+                    for (int y = minY + 1; y <= top50; y++) {
+                        if (Terrain.rnd(t.seed, x, z + y * 16411, 41) < 0.125) data.setBlock(lx, y, lz, Material.NETHERRACK);
+                    }
+                }
                 data.setRegion(lx, Math.max(minY + 1, g - 3), lz, lx + 1, g, lz + 1, subsoil(c));
 
                 boolean wet = c.liquidTop != Terrain.NONE;
@@ -85,8 +92,7 @@ public final class FlowerGenerator extends ChunkGenerator {
     }
 
     private static Material subsoil(Terrain.Column c) {
-        if (c.lava) return Material.STONE;
-        return c.zone == Terrain.Zone.WITHERED ? Material.COARSE_DIRT : Material.DIRT;
+        return c.lava ? Material.STONE : Material.DIRT;
     }
 
     private static Material surface(Terrain t, Terrain.Column c, int x, int z, boolean wet) {
@@ -96,14 +102,16 @@ public final class FlowerGenerator extends ChunkGenerator {
             case CHERRY:
                 if (wet) return t.rnd(x, z, 23) < 0.35 ? Material.CLAY : Material.DIRT;
                 return Material.GRASS_BLOCK;
-            default: { // WITHERED
+            default: { // WITHERED: the original blocks (mycelium, tuff, pale moss, andesite, dead corals), no black ones
                 if (c.lava) return Material.STONE;
-                if (c.pondD < 1.45) return t.rnd(x, z, 25) < 0.25 ? Material.GRAVEL : Material.COARSE_DIRT;
+                if (c.pondD < 1.45) return t.rnd(x, z, 25) < 0.5 ? Material.ANDESITE : Material.TUFF; // scorched rim around the lava
                 double s = t.surfaceNoise(x, z);
-                if (s < -0.30) return Material.TUFF;
-                if (s < 0.12) return Material.COARSE_DIRT;
-                if (s < 0.38) return Material.GRASS_BLOCK;
-                return Material.PALE_MOSS_BLOCK;
+                if (s < 0.00) return Material.MYCELIUM;
+                if (s < 0.09) return Material.TUFF;
+                if (s < 0.20) return Material.PALE_MOSS_BLOCK;
+                if (s < 0.30) return Material.ANDESITE;
+                if (s < 0.38) return Material.DEAD_BRAIN_CORAL_BLOCK;
+                return Material.DEAD_BUBBLE_CORAL_BLOCK;
             }
         }
     }
@@ -122,7 +130,16 @@ public final class FlowerGenerator extends ChunkGenerator {
             default -> {
                 // dead land: almost nothing grows, and nothing at all near the lava
                 if (c.pondD < 1.8) return;
-                if (r < 0.010 && (top == Material.COARSE_DIRT || top == Material.GRASS_BLOCK)) data.setBlock(lx, y, lz, Material.DEAD_BUSH);
+                if (top == Material.PALE_MOSS_BLOCK && r < 0.40) {
+                    data.setBlock(lx, y, lz, Material.PALE_MOSS_CARPET); // original pale moss carpet
+                    return;
+                }
+                if (top != Material.MYCELIUM && top != Material.PALE_MOSS_BLOCK) return;
+                // far fewer than before: a lone wither rose, an eyeblossom or a dead bush now and then
+                double q = t.rnd(x, z, 30);
+                if (q < 0.0015) data.setBlock(lx, y, lz, Material.WITHER_ROSE);
+                else if (q < 0.0025) data.setBlock(lx, y, lz, Material.CLOSED_EYEBLOSSOM);
+                else if (q < 0.0065) data.setBlock(lx, y, lz, Material.DEAD_BUSH);
             }
         }
     }

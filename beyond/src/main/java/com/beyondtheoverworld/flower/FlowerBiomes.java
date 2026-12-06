@@ -35,7 +35,7 @@ public final class FlowerBiomes extends BiomeProvider {
 
     public static Biome biomeFor(Terrain.Zone zone) {
         return switch (zone) {
-            case FLOWER -> Biome.FLOWER_FOREST;
+            case FLOWER -> Biome.PLAINS; // neutral, keeps the flower fields looking like they always did
             case CHERRY -> Biome.CHERRY_GROVE;
             case WITHERED -> Biome.PALE_GARDEN;
         };
@@ -43,6 +43,6 @@ public final class FlowerBiomes extends BiomeProvider {
 
     @Override
     public List<Biome> getBiomes(WorldInfo info) {
-        return List.of(Biome.FLOWER_FOREST, Biome.CHERRY_GROVE, Biome.PALE_GARDEN);
+        return List.of(Biome.PLAINS, Biome.CHERRY_GROVE, Biome.PALE_GARDEN);
     }
 }

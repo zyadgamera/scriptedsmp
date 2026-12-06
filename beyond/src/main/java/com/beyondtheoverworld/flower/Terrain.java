@@ -13,8 +13,8 @@ public final class Terrain {
 
     public static final int NONE = Integer.MIN_VALUE;
     /** zone value (0..1) where flower turns into cherry, and cherry into withered */
-    public static final double T_CHERRY = 0.49;
-    public static final double T_WITHERED = 0.575;
+    public static final double T_CHERRY = 0.515;
+    public static final double T_WITHERED = 0.590;
     private static final double BLEND = 0.035;
 
     static final int POND_CELL = 48;
@@ -148,15 +148,17 @@ public final class Terrain {
         int pz = cz * POND_CELL + 10 + (int) (rnd(cx, cz, 3) * 28);
         double v = zoneValue(px, pz);
         // stay well inside one zone so a lake never straddles two looks
-        if (Math.abs(v - T_CHERRY) < 0.035 || Math.abs(v - T_WITHERED) < 0.035) return NO_POND;
+        if (Math.abs(v - T_CHERRY) < 0.012 || Math.abs(v - T_WITHERED) < 0.012) return NO_POND;
         Zone zn = zoneOf(v);
-        double chance = zn == Zone.FLOWER ? 0.40 : zn == Zone.CHERRY ? 0.55 : 0.80;
+        // flower fields keep their original look: lakes there are very rare
+        double chance = zn == Zone.FLOWER ? 0.05 : zn == Zone.CHERRY ? 0.55 : 0.80;
         if (rnd(cx, cz, 1) > chance) return NO_POND;
         double radius = zn == Zone.FLOWER ? 6 + rnd(cx, cz, 4) * 7
             : zn == Zone.CHERRY ? 3 + rnd(cx, cz, 4) * 3.5
             : 4 + rnd(cx, cz, 4) * 4.5;
         int hc = (int) Math.floor(baseHeight(px, pz, v));
         int lo = hc, hi = hc;
+        int sum = hc;
         for (int i = 0; i < 8; i++) {
             double ang = i * Math.PI / 4;
             int sx = px + (int) Math.round(Math.cos(ang) * radius * 1.4);
@@ -164,9 +166,12 @@ public final class Terrain {
             int h = (int) Math.floor(baseHeight(sx, sz, zoneValue(sx, sz)));
             lo = Math.min(lo, h);
             hi = Math.max(hi, h);
+            sum += h;
         }
-        if (hi - lo > 5) return NO_POND; // too steep, would need a dam
-        return new Pond(px, pz, radius, lo - 1, zn == Zone.WITHERED, rnd(cx, cz, 5) * 6.2832);
+        if (hi - lo > (zn == Zone.FLOWER ? 6 : 9)) return NO_POND; // too steep to flatten nicely
+        // the liquid surface sits level with the ground around it (like a vanilla lake),
+        // the land around the pond is levelled to match
+        return new Pond(px, pz, radius, (int) Math.round(sum / 9.0), zn == Zone.WITHERED, rnd(cx, cz, 5) * 6.2832);
     }
 
     // ------------------------------------------------------------------ column
@@ -198,14 +203,15 @@ public final class Terrain {
         }
         if (best != null && bd < 2.0) {
             if (bd < 1.0) {
-                int depth = 1 + (int) Math.round(3.0 * (1 - bd * bd));
+                // shallow bowl: 1 block deep at the edge, 3 in the middle, liquid top level with the shore
+                int depth = 1 + (int) Math.round(2.0 * (1 - bd * bd));
                 g = best.level - depth;
                 c.liquidTop = best.level;
                 c.lava = best.lava;
             } else {
-                double f = 1 - smooth(1.0, 2.0, bd);
-                int rim = Math.max(g, best.level + 1);
-                g = (int) Math.round(g + f * (rim - g));
+                // flat shore at exactly the liquid level, easing back into the natural hills
+                double f = 1 - smooth(1.2, 2.2, bd);
+                g = (int) Math.round(g + f * (best.level - g));
             }
             c.pondD = bd;
         }
@@ -216,7 +222,8 @@ public final class Terrain {
     // ------------------------------------------------------------------ decoration masks
     /** flower zone: patches that are pink tulips instead of the usual mix */
     public boolean isTulipPatch(int x, int z) {
-        return tulipN.fbm(x * 0.022 + 310, z * 0.022 + 290, 2) > 0.36;
+        // rare, like the original (a fraction of a percent of the flower fields)
+        return tulipN.fbm(x * 0.022 + 310, z * 0.022 + 290, 3) > 0.46;
     }
 
     /** -1..1, positive = petal drift area */
@@ -268,10 +275,24 @@ public final class Terrain {
     /** dead tree trunk position for grid cell (cx, cz), or null (very sparse) */
     public int[] deadTree(int cx, int cz) {
         double d = forestDensity(cx * DEAD_CELL + DEAD_CELL / 2, cz * DEAD_CELL + DEAD_CELL / 2);
-        if (rnd(cx, cz, 21) > 0.10 + 0.18 * d) return null;
+        if (rnd(cx, cz, 21) > 0.14 + 0.20 * d) return null;
         int px = cx * DEAD_CELL + 2 + (int) (rnd(cx, cz, 22) * (DEAD_CELL - 4));
         int pz = cz * DEAD_CELL + 2 + (int) (rnd(cx, cz, 23) * (DEAD_CELL - 4));
         return new int[]{px, pz};
+    }
+
+    public static final int RELIC_CELL = 24;
+
+    /**
+     * Creepy leftovers for the withered lands, one per grid cell at most: {x, z, kind} with kind
+     * 0 = skull on a stake, 1 = pile of bones, 2 = fallen log. Or null.
+     */
+    public int[] relic(int cx, int cz) {
+        if (rnd(cx, cz, 51) > 0.5) return null;
+        int px = cx * RELIC_CELL + 3 + (int) (rnd(cx, cz, 52) * (RELIC_CELL - 6));
+        int pz = cz * RELIC_CELL + 3 + (int) (rnd(cx, cz, 53) * (RELIC_CELL - 6));
+        double k = rnd(cx, cz, 54);
+        return new int[]{px, pz, k < 0.4 ? 0 : k < 0.75 ? 1 : 2};
     }
 
     /** squared distance to the nearest cherry trunk, or Integer.MAX_VALUE if none within reach */
