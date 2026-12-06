@@ -1,0 +1,29 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+
+> Task :compileJava
+/home/runner/work/scriptedsmp/scriptedsmp/beyond/src/main/java/com/beyondtheoverworld/flower/FlowerWorld.java:82: warning: [removal] <T>getByName(String) in GameRule has been deprecated and marked for removal
+                GameRule<?> r = GameRule.getByName(n);
+                                        ^
+  where T is a type-variable:
+    T extends Object declared in method <T>getByName(String)
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+1 warning
+
+> Task :processResources
+> Task :classes
+> Task :jar
+> Task :assemble
+> Task :compileTestJava NO-SOURCE
+> Task :processTestResources NO-SOURCE
+> Task :testClasses UP-TO-DATE
+> Task :test NO-SOURCE
+> Task :check UP-TO-DATE
+> Task :build
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1796600203663.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/scriptedsmp/scriptedsmp/beyond/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 6s
+3 actionable tasks: 3 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.2.0/userguide/configuration_cache_enabling.html

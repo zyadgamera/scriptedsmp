@@ -1,0 +1,40 @@
+name: BeyondTheOverworld
+version: 1.0.0
+main: com.beyondtheoverworld.BeyondTheOverworld
+api-version: '1.21.11'
+author: zyadgamera
+description: ScriptedSMP tools (manhunt, spleef, immortality...) plus the Flower Dimension.
+softdepend: [VexBot]
+
+commands:
+  smp:
+    description: SMP admin tools (immortality, keepinv, manhunt, spleef, ...)
+    usage: /smp <immortality|keepinv|durability|pot|nick|skin|null|horn|manhunt|spleef>
+    permission: beyond.admin
+  fd:
+    description: Go to the Flower Dimension (/fd back to leave)
+    usage: /fd [back]
+    permission: beyond.flower.travel
+  findcherry:
+    description: Teleport to the nearest cherry blossom forest
+    usage: /findcherry
+    permission: beyond.flower.find
+  findwithered:
+    description: Teleport to the nearest withered wastes
+    usage: /findwithered
+    permission: beyond.flower.find
+  findflower:
+    description: Teleport to the nearest flower fields
+    usage: /findflower
+    permission: beyond.flower.find
+
+permissions:
+  beyond.admin:
+    description: Use /smp
+    default: op
+  beyond.flower.travel:
+    description: Use /fd
+    default: true
+  beyond.flower.find:
+    description: Use /findcherry, /findwithered and /findflower
+    default: op
