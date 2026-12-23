@@ -31,18 +31,18 @@ jobs:
           dependencies { compileOnly 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT' }
           java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
           tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
-          jar { archiveFileName = 'scriptedsmp-paper-1.3.0.jar' }
+          jar { archiveFileName = 'scriptedsmp-paper-1.4.0.jar' }
           EOT
           cat > /tmp/p/src/main/resources/plugin.yml <<'EOT'
           name: ScriptedSMP
-          version: 1.3.0
+          version: 1.4.0
           main: com.scriptedsmp.paper.PSmp
           api-version: '1.21.11'
           description: ScriptedSMP for Paper
           commands:
             smp:
               description: ScriptedSMP commands
-              usage: /smp <immortality|keepinv|durability|pot|nick|skin|null|horn|manhunt|spleef>
+              usage: /smp <immortality|keepinv|durability|pot|nick|skin|null|manhunt|spleef>
               permission: scriptedsmp.admin
           permissions:
             scriptedsmp.admin:

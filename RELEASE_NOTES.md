@@ -1,3 +1,9 @@
+# ScriptedSMP 1.4.0
+
+- Removed `/smp horn` and `/smp stasis`.
+- Fixed: with keepinv on, a held totem was taken away before it could pop.
+- `/smp skin` and `/smp nick`: resend world info after the refresh so no rejoin should be needed.
+
 # ScriptedSMP 1.3.0
 
 - `/smp pot`: Fire Resistance is always the normal level (I) for the timer you set. Strength/Speed still use level 1-2.

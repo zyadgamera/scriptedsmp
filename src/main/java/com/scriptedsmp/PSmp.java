@@ -9,14 +9,6 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.MusicInstrument;
-import org.bukkit.Registry;
-import org.bukkit.event.block.Action;
-import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.inventory.meta.MusicInstrumentMeta;
-import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.enchantments.Enchantment;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
@@ -102,7 +94,7 @@ public class PSmp extends JavaPlugin implements Listener, TabExecutor {
     // ------------------------------------------------------------------ commands
     @Override
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
-        if (a.length == 0) { err(s, "Usage: /smp <immortality|keepinv|durability|pot|nick|skin|null|horn|manhunt|spleef>"); return true; }
+        if (a.length == 0) { err(s, "Usage: /smp <immortality|keepinv|durability|pot|nick|skin|null|manhunt|spleef>"); return true; }
         switch (a[0].toLowerCase()) {
             case "immortality" -> immortalityCmd(s, a);
             case "keepinv" -> keepinvCmd(s, a);
@@ -111,7 +103,6 @@ public class PSmp extends JavaPlugin implements Listener, TabExecutor {
             case "nick" -> nickCmd(s, a);
             case "skin" -> skinCmd(s, a);
             case "null" -> nullCmd(s, a);
-            case "horn" -> hornCmd(s, a);
             case "manhunt" -> PManhunt.command(s, Arrays.copyOfRange(a, 1, a.length));
             case "spleef" -> PSpleef.command(s, Arrays.copyOfRange(a, 1, a.length));
             default -> err(s, "Unknown subcommand.");
@@ -291,11 +282,6 @@ public class PSmp extends JavaPlugin implements Listener, TabExecutor {
 
 
     // ------------------------------------------------------------------ VexBot commands (needs the VexBot plugin)
-    static final List<String> HORNS = List.of("ponder", "sing", "seek", "feel", "admire", "call", "yearn", "dream");
-    static final String HORN_TEAM = "antagonists";
-    static final int HORN_AMOUNT = 25;
-    final Map<UUID, Long> hornCooldown = new HashMap<>();
-
     /** run a command as the console, positioned at (and executing as) the player */
     static void vex(Player p, String cmd) {
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "execute as " + p.getName() + " at " + p.getName() + " run " + cmd);
@@ -310,72 +296,17 @@ public class PSmp extends JavaPlugin implements Listener, TabExecutor {
         msg(s, "Sent: vexbot null portalspawn ~ ~ ~ " + n);
     }
 
-    private void hornCmd(CommandSender s, String[] a) {
-        if (a.length < 4) { err(s, "Usage: /smp horn <player> <" + String.join("|", HORNS) + "> <kit>"); return; }
-        Player p = player(s, a[1]);
-        if (p == null) return;
-        String horn = a[2].toLowerCase().replace("_goat_horn", "");
-        if (!HORNS.contains(horn)) { err(s, "Unknown horn. Use: " + String.join(", ", HORNS)); return; }
-        ItemStack it = new ItemStack(Material.GOAT_HORN);
-        MusicInstrumentMeta m = (MusicInstrumentMeta) it.getItemMeta();
-        MusicInstrument inst = Registry.INSTRUMENT.get(NamespacedKey.minecraft(horn + "_goat_horn"));
-        if (inst != null) m.setInstrument(inst);
-        m.getPersistentDataContainer().set(new NamespacedKey(this, "kit"), PersistentDataType.STRING, a[3]);
-        m.displayName(Component.text("Kit Horn: " + a[3], NamedTextColor.GOLD));
-        it.setItemMeta(m);
-        for (ItemStack rest : p.getInventory().addItem(it).values()) p.getWorld().dropItemNaturally(p.getLocation(), rest);
-        msg(s, "Gave " + p.getName() + " a " + horn + " horn for kit " + a[3]);
-    }
-
-    @EventHandler
-    public void onHorn(PlayerInteractEvent e) {
-        if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
-        ItemStack it = e.getItem();
-        if (it == null || it.getType() != Material.GOAT_HORN || !it.hasItemMeta()) return;
-        String kit = it.getItemMeta().getPersistentDataContainer().get(new NamespacedKey(this, "kit"), PersistentDataType.STRING);
-        if (kit == null || kit.isEmpty()) return;
-        Player p = e.getPlayer();
-        long now = System.currentTimeMillis();
-        if (now - hornCooldown.getOrDefault(p.getUniqueId(), 0L) < 3000) return; // interact fires per hand
-        hornCooldown.put(p.getUniqueId(), now);
-        vex(p, "vexbot settings advancedspawn true");
-        vex(p, "vexbot team create " + HORN_TEAM);   // harmless if it already exists
-        vex(p, "vexbot team " + HORN_TEAM + " massspawn " + HORN_AMOUNT + " " + kit);
-    }
-
-    /** kit names for tab-complete: looks for a kits folder inside VexBot's plugin folder (file names without extension) */
-    static List<String> kitNames() {
-        List<String> out = new ArrayList<>();
-        try {
-            var vb = Bukkit.getPluginManager().getPlugin("VexBot");
-            java.io.File base = vb != null ? vb.getDataFolder() : new java.io.File(plugin.getDataFolder().getParentFile(), "VexBot");
-            java.io.File[] dirs = base.listFiles(java.io.File::isDirectory);
-            if (dirs != null) for (java.io.File d : dirs) {
-                if (!d.getName().toLowerCase().contains("kit")) continue;
-                java.io.File[] fs = d.listFiles(java.io.File::isFile);
-                if (fs != null) for (java.io.File k : fs) {
-                    String n = k.getName();
-                    int dot = n.lastIndexOf('.');
-                    out.add(dot > 0 ? n.substring(0, dot) : n);
-                }
-            }
-        } catch (Exception ignored) {}
-        Collections.sort(out);
-        return out;
-    }
-
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> players = Bukkit.getOnlinePlayers().stream().map(Player::getName).collect(Collectors.toList());
         List<String> out = new ArrayList<>();
-        if (a.length == 1) out = List.of("immortality", "keepinv", "durability", "pot", "nick", "skin", "null", "horn", "manhunt", "spleef");
+        if (a.length == 1) out = List.of("immortality", "keepinv", "durability", "pot", "nick", "skin", "null", "manhunt", "spleef");
         else switch (a[0].toLowerCase()) {
             case "immortality" -> out = a.length == 2 ? List.of("set", "unset", "list") : a.length == 3 ? players : out;
             case "keepinv" -> out = a.length == 2 ? players : a.length == 3 ? List.of("on", "off") : out;
             case "durability" -> out = a.length == 2 ? List.of("set") : out;
             case "pot" -> out = a.length == 2 ? players : a.length == 4 ? List.of("1", "2") : out;
             case "nick", "skin" -> out = a.length == 2 ? players : a.length == 3 ? List.of("reset") : out;
-            case "horn" -> out = a.length == 2 ? players : a.length == 3 ? HORNS : a.length == 4 ? kitNames() : out;
             case "manhunt" -> out = a.length == 2 ? merge(List.of("stop"), players)
                 : (a.length == 4 ? List.of("true", "false") : (a.length == 3 || a.length == 5 || a.length == 6) ? players : out);
             case "spleef" -> out = a.length == 2 ? merge(List.of("stop"), players) : a.length == 3 ? players : out;
