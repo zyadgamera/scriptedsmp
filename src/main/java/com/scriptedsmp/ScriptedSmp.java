@@ -1,5 +1,9 @@
 package com.scriptedsmp;
 
+import com.mojang.authlib.properties.PropertyMap;
+import com.mojang.authlib.properties.Property;
+import com.google.common.collect.Multimap;
+import com.google.common.collect.LinkedHashMultimap;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
@@ -128,6 +132,37 @@ public class ScriptedSmp implements ModInitializer {
     static final Map<UUID, Stash> STASH = new ConcurrentHashMap<>();
     static final Map<UUID, Override> OVERRIDES = new ConcurrentHashMap<>();
     static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    static Path immortalFile() { return FabricLoader.getInstance().getConfigDir().resolve("scriptedsmp-immortal.json"); }
+    static Path keepinvFile() { return FabricLoader.getInstance().getConfigDir().resolve("scriptedsmp-keepinv.json"); }
+    static Path settingsFile() { return FabricLoader.getInstance().getConfigDir().resolve("scriptedsmp-settings.json"); }
+    static Path overrideFile() { return FabricLoader.getInstance().getConfigDir().resolve("scriptedsmp-profiles.json"); }
+
+    // ---- hooks used by the mixin ----
+    public static String nickFor(UUID id) {
+        Override o = OVERRIDES.get(id);
+        return o == null ? null : o.nick;
+    }
+
+    public static GameProfile overrideProfile(GameProfile orig) {
+        Override o = OVERRIDES.get(orig.id());
+        if (o == null || (o.nick == null && o.skinValue == null)) return null;
+        if (o.built != null && o.builtFrom == orig) return o.built;
+        String name = o.nick != null ? o.nick : orig.name();
+        PropertyMap props = orig.properties();
+        if (o.skinValue != null) {
+            Multimap<String, Property> m = LinkedHashMultimap.create();
+            for (Property p : orig.properties().values()) {
+                if (!"textures".equals(p.name())) m.put(p.name(), p);
+            }
+            m.put("textures", new Property("textures", o.skinValue, o.skinSig));
+            props = new PropertyMap(m);
+        }
+        GameProfile g = new GameProfile(orig.id(), name, props);
+        o.built = g;
+        o.builtFrom = orig;
+        return g;
+    }
+
     /** Runs the first command string that parses (lets us support different VexBot versions). */
     static boolean runFirst(MinecraftServer server, ServerCommandSource src, String... cmds) {
         String lastErr = null;
