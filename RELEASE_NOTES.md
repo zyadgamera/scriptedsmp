@@ -1,3 +1,10 @@
+# ScriptedSMP 1.6.0
+
+- Practice is now `/smp practice <mode> [easy|hard]`; `/smp practice` shows a clickable menu.
+- New modes: crystal, anchor, bow, mlg. Detailed themed maps.
+- 10 seconds to arrange your items on a new mode; layouts and records are saved.
+- Divebomb glides for you. Stun slam launches you. Every hit says why it did or didn't count.
+
 # ScriptedSMP 1.5.0
 
 - New: `/smp practice bot <stunslam|divebomb|lungerace|lungemace|sword|stunweb|xbowcart|cart> [easy|hard]`, `/smp practice stop` (Fabric only).
