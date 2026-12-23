@@ -5,7 +5,8 @@
   "mixins": [
     "PlayerEntityMixin",
     "PlayerManagerMixin",
-    "LivingEntityMixin"
+    "LivingEntityMixin",
+    "AdvancementMixin"
   ],
   "injectors": {
     "defaultRequire": 1

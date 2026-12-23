@@ -90,6 +90,7 @@ public class ScriptedSmp implements ModInitializer {
     static final double RANGE = 500.0;
 
     public static boolean proximityOn() { return SETTINGS.proximity; }
+    public static boolean practising(UUID id) { return Practice.SESSIONS.containsKey(id); }
     public static boolean totemClearOn() { return SETTINGS.totemClear; }
 
     /** Join / leave / death broadcasts, which proximity chat takes over. */

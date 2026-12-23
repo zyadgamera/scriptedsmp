@@ -637,7 +637,9 @@ public final class Practice {
 
         switch (s.mode) {
             case SWORD -> {
-                if (p.getAttackCooldownProgress(0.5f) < 0.84f) return true; // spam clicks don't count
+                // hits closer together than the bot's hurt time don't count, so spam clicking gains nothing
+                // (the attack cooldown is already reset by the time we get here, so it can't be used)
+                if (s.groundTicks > 0 && s.age - s.groundTicks < 10) return true;
                 s.streak = s.age - s.groundTicks <= 30 ? s.streak + 1 : 1; // groundTicks = last good hit
                 s.groundTicks = s.age;
                 s.best = Math.max(s.best, s.streak);
