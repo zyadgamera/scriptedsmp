@@ -28,7 +28,7 @@ import org.bukkit.potion.PotionEffectType;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/** ScriptedSMP for Paper 1.21.11 (no VexBot-dependent commands). */
+/** ScriptedSMP for Paper 1.21.11. */
 public class PSmp extends JavaPlugin implements Listener, TabExecutor {
     public static PSmp plugin;
     final Set<UUID> immortal = new HashSet<>();
@@ -94,7 +94,7 @@ public class PSmp extends JavaPlugin implements Listener, TabExecutor {
     // ------------------------------------------------------------------ commands
     @Override
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
-        if (a.length == 0) { err(s, "Usage: /smp <immortality|keepinv|durability|pot|nick|skin|null|manhunt|spleef>"); return true; }
+        if (a.length == 0) { err(s, "Usage: /smp <immortality|keepinv|durability|pot|nick|skin|manhunt|spleef>"); return true; }
         switch (a[0].toLowerCase()) {
             case "immortality" -> immortalityCmd(s, a);
             case "keepinv" -> keepinvCmd(s, a);
@@ -102,7 +102,6 @@ public class PSmp extends JavaPlugin implements Listener, TabExecutor {
             case "pot" -> potCmd(s, a);
             case "nick" -> nickCmd(s, a);
             case "skin" -> skinCmd(s, a);
-            case "null" -> nullCmd(s, a);
             case "manhunt" -> PManhunt.command(s, Arrays.copyOfRange(a, 1, a.length));
             case "spleef" -> PSpleef.command(s, Arrays.copyOfRange(a, 1, a.length));
             default -> err(s, "Unknown subcommand.");
@@ -281,26 +280,11 @@ public class PSmp extends JavaPlugin implements Listener, TabExecutor {
     }
 
 
-    // ------------------------------------------------------------------ VexBot commands (needs the VexBot plugin)
-    /** run a command as the console, positioned at (and executing as) the player */
-    static void vex(Player p, String cmd) {
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "execute as " + p.getName() + " at " + p.getName() + " run " + cmd);
-    }
-
-    private void nullCmd(CommandSender s, String[] a) {
-        if (!(s instanceof Player p)) { err(s, "Players only."); return; }
-        int n;
-        try { n = Integer.parseInt(a.length > 1 ? a[1] : ""); } catch (NumberFormatException e) { err(s, "Usage: /smp null <1-500>"); return; }
-        if (n < 1 || n > 500) { err(s, "Amount must be 1-500."); return; }
-        vex(p, "vexbot null portalspawn ~ ~ ~ " + n);
-        msg(s, "Sent: vexbot null portalspawn ~ ~ ~ " + n);
-    }
-
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> players = Bukkit.getOnlinePlayers().stream().map(Player::getName).collect(Collectors.toList());
         List<String> out = new ArrayList<>();
-        if (a.length == 1) out = List.of("immortality", "keepinv", "durability", "pot", "nick", "skin", "null", "manhunt", "spleef");
+        if (a.length == 1) out = List.of("immortality", "keepinv", "durability", "pot", "nick", "skin", "manhunt", "spleef");
         else switch (a[0].toLowerCase()) {
             case "immortality" -> out = a.length == 2 ? List.of("set", "unset", "list") : a.length == 3 ? players : out;
             case "keepinv" -> out = a.length == 2 ? players : a.length == 3 ? List.of("on", "off") : out;

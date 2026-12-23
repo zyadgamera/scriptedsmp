@@ -205,10 +205,14 @@ public class PManhunt implements Listener {
             } catch (Exception ex) { continue; }
             if (Math.abs(at.getBlockX()) > RANGE + 200 || Math.abs(at.getBlockZ()) > RANGE + 200) continue;
 
+            // hunters and runners start on opposite sides, each 100+ blocks from the structure
+            double side = RNG.nextDouble() * Math.PI * 2;
+            double dx = Math.cos(side) * 115, dz = Math.sin(side) * 115;
             List<Location> spots = new ArrayList<>();
             boolean ok = true;
             for (int i = 0; i < players.size(); i++) {
-                Location sp = safeSpot(w, at, 6 + i * 2, spots);
+                Location sp = safeSpot(w, HUNTERS.contains(players.get(i).getUniqueId())
+                    ? at.clone().add(dx, 0, dz) : at.clone().add(-dx, 0, -dz), 6 + i * 2, spots);
                 if (sp == null) { ok = false; break; }
                 spots.add(sp);
             }

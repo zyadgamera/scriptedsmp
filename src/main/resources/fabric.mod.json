@@ -3,7 +3,7 @@
   "id": "scriptedsmp",
   "version": "${version}",
   "name": "ScriptedSMP",
-  "description": "Immortality, nicknames, skins, vexbot null spawning and a custom death sound.",
+  "description": "Immortality, nicknames, skins, PvP practice bots and a custom death sound.",
   "environment": "*",
   "entrypoints": {
     "main": [

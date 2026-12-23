@@ -237,9 +237,13 @@ public final class Manhunt {
             BlockPos at = found.getFirst();
             if (Math.abs(at.getX()) > RANGE + 200 || Math.abs(at.getZ()) > RANGE + 200) continue;
 
+            // hunters and runners start on opposite sides, each 100+ blocks from the structure
+            double side = rng.nextDouble() * Math.PI * 2;
+            int dx = (int) Math.round(Math.cos(side) * 115), dz = (int) Math.round(Math.sin(side) * 115);
             List<BlockPos> spots = new ArrayList<>();
             for (int i = 0; i < players.size(); i++) {
-                BlockPos s = safeSpot(ow, at, rng, 6 + i * 2, spots);
+                BlockPos s = safeSpot(ow, HUNTERS.contains(players.get(i).getUuid())
+                        ? at.add(dx, 0, dz) : at.add(-dx, 0, -dz), rng, 6 + i * 2, spots);
                 if (s == null) { spots = null; break; }
                 spots.add(s);
             }

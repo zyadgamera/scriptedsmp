@@ -163,21 +163,6 @@ public class ScriptedSmp implements ModInitializer {
         return g;
     }
 
-    /** Runs the first command string that parses (lets us support different VexBot versions). */
-    static boolean runFirst(MinecraftServer server, ServerCommandSource src, String... cmds) {
-        String lastErr = null;
-        for (String c : cmds) {
-            try {
-                server.getCommandManager().getDispatcher().execute(c, src);
-                return true;
-            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
-                lastErr = e.getMessage();
-            }
-        }
-        src.sendError(Text.literal("VexBot command failed: " + lastErr));
-        return false;
-    }
-
     /** Stasis was removed: stop force-loading the chunks its chambers used, once. */
     static void releaseOldStasis(MinecraftServer server) {
         Path file = FabricLoader.getInstance().getConfigDir().resolve("scriptedsmp-stasis.json");
@@ -202,6 +187,7 @@ public class ScriptedSmp implements ModInitializer {
     @java.lang.Override
     public void onInitialize() {
         load();
+        Practice.init(); // first, so a /kill during practice is handled before immortality or keepinv
         Manhunt.init();
         Spleef.init();
         CommandRegistrationCallback.EVENT.register((d, reg, env) -> register(d));
@@ -435,17 +421,6 @@ public class ScriptedSmp implements ModInitializer {
                     return 1;
                 }))))
 
-            // ---------- null ----------
-            .then(CommandManager.literal("null").then(CommandManager.argument("amount", IntegerArgumentType.integer(1, 500))
-                .executes(ctx -> {
-                    int amount = IntegerArgumentType.getInteger(ctx, "amount");
-                    ServerCommandSource src = ctx.getSource();
-                    // ~ ~ ~ = where the person running the command is standing
-                    return runFirst(src.getServer(), src,
-                            "vexbot null portalspawn ~ ~ ~ " + amount,
-                            "vexbot nullportalspawn ~ ~ ~ " + amount) ? 1 : 0;
-                })))
-
             // ---------- proximity chat / totem effect toggles ----------
             .then(toggle("proximitychat", v -> SETTINGS.proximity = v, "Proximity chat (500 blocks)"))
             .then(toggle("totemeffectclear", v -> SETTINGS.totemClear = v, "Totem effect clearing (vanilla)"))
@@ -468,6 +443,7 @@ public class ScriptedSmp implements ModInitializer {
                     })))))
 
             .then(Manhunt.command())
+            .then(Practice.command())
             .then(Spleef.command()));
     }
 
