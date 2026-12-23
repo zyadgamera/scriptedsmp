@@ -2,6 +2,7 @@ package com.scriptedsmp;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -97,6 +98,7 @@ public final class Practice {
     static final int TRIES = 10;
     static final int SHIELD_DOWN = 20;     // 1 second
     static final Random RNG = new Random();
+    static final String TAG = "scriptedsmp_practice_bot";
 
     static final class Session {
         UUID player;
@@ -154,8 +156,16 @@ public final class Practice {
             }));
     }
 
+    static final List<Entity> STRAYS = new ArrayList<>();
+
     static void init() {
         ServerTickEvents.END_SERVER_TICK.register(Practice::tick);
+        // a bot left behind by a crash is removed as soon as its chunk loads
+        ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
+            if (!entity.getCommandTags().contains(TAG)) return;
+            for (Session s : SESSIONS.values()) if (s.bot == entity) return;
+            STRAYS.add(entity);
+        });
 
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             for (Session s : SESSIONS.values()) {
@@ -188,7 +198,10 @@ public final class Practice {
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayerEntity p = handler.getPlayer();
-            if (!SESSIONS.containsKey(p.getUuid()) && Files.exists(saveFile(p.getUuid()))) restore(p);
+            if (!SESSIONS.containsKey(p.getUuid()) && Files.exists(saveFile(p.getUuid()))) {
+                clearLeftover(server, p.getUuid());
+                restore(p);
+            }
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             for (Session s : new ArrayList<>(SESSIONS.values())) {
@@ -207,6 +220,8 @@ public final class Practice {
             clearArena(server, old);
         } else if (Files.exists(saveFile(p.getUuid()))) {
             restore(p);
+            // still there = it couldn't be given back; never overwrite it
+            if (Files.exists(saveFile(p.getUuid()))) return 0;
         }
         // Only a normal (not already practising) player gets saved, or we would save practice gear.
         if (old == null && !save(p)) {
@@ -222,6 +237,7 @@ public final class Practice {
         for (Session other : SESSIONS.values()) used.add(other.slot);
         while (used.contains(s.slot)) s.slot++;
         s.center = findSpot(w, s.slot);
+        recordArena(p.getUuid(), s); // so it can be removed even after a crash
 
         p.closeHandledScreen();
         p.stopRiding();
@@ -306,6 +322,40 @@ public final class Practice {
             e.printStackTrace();
             return false;
         }
+    }
+
+    static void recordArena(UUID id, Session s) {
+        try {
+            NbtCompound root = NbtIo.readCompressed(saveFile(id), NbtSizeTracker.ofUnlimitedBytes());
+            root.putInt("arenaX", s.center.getX());
+            root.putInt("arenaZ", s.center.getZ());
+            root.putInt("arenaR", radius(s.mode));
+            NbtIo.writeCompressed(root, saveFile(id));
+        } catch (Exception e) { e.printStackTrace(); }
+    }
+
+    /** After a crash the arena is still in the world: remove it, unless someone is using that spot now. */
+    static void clearLeftover(MinecraftServer server, UUID id) {
+        try {
+            NbtCompound root = NbtIo.readCompressed(saveFile(id), NbtSizeTracker.ofUnlimitedBytes());
+            int r = root.getInt("arenaR", 0);
+            if (r == 0) return;
+            BlockPos center = new BlockPos(root.getInt("arenaX", 0), FLOOR, root.getInt("arenaZ", 0));
+            for (Session s : SESSIONS.values()) if (s.center.equals(center)) return;
+            ServerWorld w = server.getOverworld();
+            for (int dx = -r - 1; dx <= r + 1; dx++) {
+                for (int dz = -r - 1; dz <= r + 1; dz++) {
+                    for (int y = FLOOR; y <= FLOOR + 4; y++) {
+                        BlockPos pos = center.add(dx, y - FLOOR, dz);
+                        if (!w.getBlockState(pos).isAir()) set(w, pos, Blocks.AIR.getDefaultState());
+                    }
+                }
+            }
+            lava(w, center, r, false);
+            for (int x = (center.getX() - 16) >> 4; x <= (center.getX() + 16) >> 4; x++) {
+                for (int z = (center.getZ() - 16) >> 4; z <= (center.getZ() + 16) >> 4; z++) w.setChunkForced(x, z, false);
+            }
+        } catch (Exception e) { e.printStackTrace(); }
     }
 
     /** Gives everything back and, if that worked, deletes the save. */
@@ -520,6 +570,7 @@ public final class Practice {
         bot.readData(NbtReadView.create(ErrorReporter.EMPTY, w.getRegistryManager(), nbt));
         bot.setCustomName(Text.literal("Practice bot"));
         bot.setCustomNameVisible(true);
+        bot.addCommandTag(TAG);
         bot.getAttributeInstance(EntityAttributes.MAX_HEALTH).setBaseValue(1024);
         bot.setHealth(1024);
 
@@ -678,7 +729,7 @@ public final class Practice {
 
         // stun slam and sword leave you where you are unless you fell
         boolean fell = p.getY() < FLOOR - 3;
-        sweep(w, s);
+        if (s.mode.cart() || s.mode.lunge() || s.mode == Mode.STUNWEB) sweep(w, s);
         rebuildFloor(w, s);
 
         double px = s.center.getX() + 0.5, py = FLOOR + 1, pz = s.center.getZ() - 5.5;
@@ -689,7 +740,7 @@ public final class Practice {
             s.heading = Math.PI / 2; // +z, the way the player faces
             pad(w, s, s.center);
             pz = s.center.getZ() - 2.5;
-            s.anchor = new Vec3d(s.center.getX() + 0.5, FLOOR + 1, s.center.getZ() + 1.5);
+            s.anchor = new Vec3d(s.center.getX() + 0.5, FLOOR + 1, s.center.getZ() + 0.5);
         } else {
             s.anchor = new Vec3d(s.center.getX() + 0.5, FLOOR + 1, s.center.getZ() + 0.5);
         }
@@ -705,8 +756,8 @@ public final class Practice {
             p.setVelocity(Vec3d.ZERO);
             p.teleport(w, px, py, pz, Set.of(), 0, s.mode == Mode.DIVEBOMB ? 25 : 5, true);
             p.fallDistance = 0;
+            kit(p, w, s);
         }
-        kit(p, w, s);
         if (s.mode == Mode.DIVEBOMB) {
             p.startGliding();
             launch(p, 0, -0.1, 0.7);
@@ -804,6 +855,8 @@ public final class Practice {
 
     // ------------------------------------------------------------------ tick
     static void tick(MinecraftServer server) {
+        STRAYS.forEach(Entity::discard);
+        STRAYS.clear();
         for (Session s : new ArrayList<>(SESSIONS.values())) {
             ServerPlayerEntity p = server.getPlayerManager().getPlayer(s.player);
             if (p == null) continue;
@@ -839,8 +892,12 @@ public final class Practice {
 
         // fell into the lava (or far out of the arena): back to the platform
         if (p.getY() < LAVA + 1.5 || dx * dx + dz * dz > 90 * 90) {
-            p.teleport(w, s.center.getX() + 0.5, FLOOR + 1, s.center.getZ() - 2.5, Set.of(), 0, 5, true);
+            // lunge platforms move, so go back to one that still exists
+            BlockPos home = s.mode.lunge() && !s.pads.isEmpty() ? s.pads.get(0) : s.center;
+            p.teleport(w, home.getX() + 0.5, FLOOR + 1, home.getZ() - 2.5, Set.of(), p.getYaw(), 5, true);
+            p.setVelocity(Vec3d.ZERO);
             p.fallDistance = 0;
+            if (s.mode == Mode.LUNGERACE && s.running) return; // the race carries on
             if (!s.done && s.resetIn == 0 && (s.mode == Mode.DIVEBOMB || s.mode == Mode.LUNGEMACE && s.running)) miss(p, s, "Fell");
             else { s.streak = 0; if (!s.done) resetRound(p, w, s); }
             return;

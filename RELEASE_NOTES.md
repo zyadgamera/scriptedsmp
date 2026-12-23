@@ -1,3 +1,9 @@
+# ScriptedSMP 1.5.0
+
+- New: `/smp practice bot <stunslam|divebomb|lungerace|lungemace|sword|stunweb|xbowcart|cart> [easy|hard]`, `/smp practice stop` (Fabric only).
+- Manhunt: hunters and speedrunners now start 100+ blocks from the structure, on opposite sides.
+- Removed `/smp null`.
+
 # ScriptedSMP 1.4.0
 
 - Removed `/smp horn` and `/smp stasis`.
