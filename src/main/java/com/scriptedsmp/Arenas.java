@@ -3,6 +3,9 @@ package com.scriptedsmp;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.registry.Registries;
+import net.minecraft.state.property.Properties;
+import net.minecraft.util.Identifier;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 
@@ -50,7 +53,8 @@ final class Arenas {
 
     static void build(ServerWorld w, Practice.Session s) {
         Theme t = theme(s.mode);
-        lava(w, s.center, Practice.radius(s.mode), true);
+        lava(w, s, Practice.radius(s.mode));
+        border(w, s, t, Practice.radius(s.mode));
         lavaPillars(w, s, t);
         if (s.mode.lunge()) return; // the lunge platforms are built as you go
         platform(w, s, t);
@@ -112,7 +116,7 @@ final class Arenas {
 
     /** Columns of different heights standing in the lava, well below and away from the fight. */
     private static void lavaPillars(ServerWorld w, Practice.Session s, Theme t) {
-        int r = Practice.radius(s.mode) - 4;
+        int r = Practice.radius(s.mode) - 10;
         for (int i = 0; i < 20; i++) {
             double a = Math.PI * 2 / 20 * i;
             int height = 3 + (i * 7) % 11;
@@ -194,21 +198,101 @@ final class Arenas {
         s.built.clear();
         s.floor.clear();
         s.pads.clear();
-        lava(w, s.center, Practice.radius(s.mode), false);
+        for (BlockPos pos : s.shell) set(w, pos, Blocks.AIR.getDefaultState());
+        s.shell.clear();
     }
 
-    /** A sheet of lava on barriers, with a barrier rim so it can't run off. */
-    static void lava(ServerWorld w, BlockPos center, int r, boolean build) {
-        BlockPos.Mutable pos = new BlockPos.Mutable();
-        for (int dx = -r - 1; dx <= r + 1; dx++) {
-            for (int dz = -r - 1; dz <= r + 1; dz++) {
-                boolean rim = Math.abs(dx) > r || Math.abs(dz) > r;
-                pos.set(center.getX() + dx, Practice.LAVA - 1, center.getZ() + dz);
-                set(w, pos, build ? Blocks.BARRIER.getDefaultState() : Blocks.AIR.getDefaultState());
-                pos.setY(Practice.LAVA);
-                set(w, pos, !build ? Blocks.AIR.getDefaultState()
-                    : rim ? Blocks.BARRIER.getDefaultState() : Blocks.LAVA.getDefaultState());
+    private static void shell(ServerWorld w, Practice.Session s, int x, int y, int z, Block block) {
+        BlockPos pos = new BlockPos(x, y, z);
+        s.shell.add(pos);
+        set(w, pos, block.getDefaultState());
+    }
+
+    /** the same spot always gives the same number, so textures don't need to be stored */
+    private static int noise(int a, int b, int mod) {
+        int h = a * 374761393 + b * 668265263;
+        h = (h ^ (h >>> 13)) * 1274126177;
+        return Math.floorMod(h ^ (h >>> 16), mod);
+    }
+
+    /** A round lake of lava with magma patches, on a hidden barrier floor. */
+    static void lava(ServerWorld w, Practice.Session s, int r) {
+        int cx = s.center.getX(), cz = s.center.getZ();
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                if (dx * dx + dz * dz > (r + 0.5) * (r + 0.5)) continue;
+                // patches: a coarse grid decides where the crust gathers, fine noise makes the edges ragged
+                int gx = Math.floorDiv(dx, 7), gz = Math.floorDiv(dz, 7);
+                double px = gx * 7 + 1 + noise(gx, gz, 5), pz = gz * 7 + 1 + noise(gz + 91, gx, 5);
+                boolean magma = noise(gx + 17, gz - 3, 3) == 0
+                    && Math.hypot(dx - px, dz - pz) < 1.4 + noise(dx, dz, 3) * 0.6;
+                shell(w, s, cx + dx, Practice.LAVA - 1, cz + dz, Blocks.BARRIER);
+                shell(w, s, cx + dx, Practice.LAVA, cz + dz, magma ? Blocks.MAGMA_BLOCK : Blocks.LAVA);
             }
+        }
+    }
+
+    private static Block stone(int x, int y, int z) {
+        int n = noise(x * 31 + y, z, 20);
+        return n < 8 ? Blocks.DEEPSLATE_BRICKS : n < 11 ? Blocks.CRACKED_DEEPSLATE_BRICKS : n < 15 ? Blocks.DEEPSLATE_TILES
+            : n < 17 ? Blocks.CRACKED_DEEPSLATE_TILES : n < 19 ? Blocks.COBBLED_DEEPSLATE : Blocks.DEEPSLATE;
+    }
+
+    /**
+     * The round deepslate wall: textured face, plinth, two bands, lit niches in the arena's own colour,
+     * battlements, and 24 buttresses with hanging soul lanterns.
+     */
+    private static void border(ServerWorld w, Practice.Session s, Theme t, int r) {
+        int cx = s.center.getX(), cz = s.center.getZ();
+        int bottom = Practice.LAVA - 2, top = Practice.FLOOR + 3, mid = (Practice.LAVA + top) / 2;
+        for (int dx = -r - 3; dx <= r + 3; dx++) {
+            for (int dz = -r - 3; dz <= r + 3; dz++) {
+                double d = Math.sqrt(dx * dx + dz * dz);
+                if (d <= r - 1.5 || d > r + 2.5) continue;
+                double angle = Math.atan2(dz, dx);
+                // distance along the wall to the nearest buttress (every 15 degrees) and niche (halfway between)
+                double step = Math.PI / 12;
+                double rib = Math.abs(Math.IEEEremainder(angle, step)) * r;
+                double niche = Math.abs(Math.IEEEremainder(angle - step / 2, step)) * r;
+                int x = cx + dx, z = cz + dz;
+                boolean face = d > r + 0.5;
+                if (face) {
+                    for (int y = bottom; y <= top; y++) {
+                        Block block = stone(x, y, z);
+                        if (y == mid || y == top - 2) block = Blocks.CHISELED_DEEPSLATE;
+                        else if (y == top - 1) block = t.trim();
+                        if (niche < 1.6 && y >= mid + 3 && y <= mid + 7) block = niche < 0.6 && y < mid + 7 ? t.light() : Blocks.POLISHED_DEEPSLATE;
+                        shell(w, s, x, y, z, block);
+                    }
+                    if (noise(1, (int) Math.floor(angle * r / 2), 2) == 0) shell(w, s, x, top + 1, z, Blocks.DEEPSLATE_TILES);
+                }
+                // inner ledges: plinth in the lava, a walkway band and the cornice
+                if (d > r - 0.5 && d <= r + 0.5) {
+                    for (int y = bottom; y <= Practice.LAVA + 1; y++) shell(w, s, x, y, z, Blocks.POLISHED_DEEPSLATE);
+                    shell(w, s, x, mid, z, Blocks.POLISHED_DEEPSLATE);
+                    shell(w, s, x, top, z, Blocks.DEEPSLATE_TILES);
+                }
+                if (rib < 1.4 && d <= r + 0.5) {
+                    for (int y = bottom; y <= top + 3; y++) {
+                        shell(w, s, x, y, z, rib < 0.6 ? Blocks.POLISHED_BASALT : stone(x, y, z));
+                    }
+                    shell(w, s, x, top + 4, z, Blocks.CHISELED_DEEPSLATE);
+                    if (rib < 0.6 && d > r - 0.5) shell(w, s, x, top + 5, z, Blocks.SOUL_LANTERN);
+                }
+            }
+        }
+        // chains and lanterns hanging from each buttress
+        for (int i = 0; i < 24; i++) {
+            double a = Math.PI / 12 * i;
+            int x = cx + (int) Math.round(Math.cos(a) * (r - 2)), z = cz + (int) Math.round(Math.sin(a) * (r - 2));
+            int length = 3 + noise(i, 5, 6);
+            shell(w, s, x, top, z, Blocks.DEEPSLATE_TILES);
+            for (int y = 1; y <= length; y++) {
+                shell(w, s, x, top - y, z, Registries.BLOCK.get(Identifier.ofVanilla("iron_chain")));
+            }
+            BlockPos lamp = new BlockPos(x, top - length - 1, z);
+            s.shell.add(lamp);
+            set(w, lamp, Blocks.SOUL_LANTERN.getDefaultState().with(Properties.HANGING, true));
         }
     }
 }

@@ -33,6 +33,9 @@ import net.minecraft.nbt.NbtList;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtSizeTracker;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.LightUpdateS2CPacket;
+import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
@@ -89,8 +92,8 @@ public final class Practice {
         STUNWEB("stunweb", "Axe the shield, then web the bot before it recovers."),
         SWORD("sword", "Keep the combo going."),
         DIVEBOMB("divebomb", "You glide automatically. Swap to the chestplate, then mace the bot."),
-        LUNGEMACE("lungemace", "Hit the bot to start, then lunge after it and mace it."),
-        LUNGERACE("lungerace", "Hit the bot 10 times as fast as you can."),
+        LUNGEMACE("lungemace", "Hit the bot to start, then jump-lunge after it and mace it."),
+        LUNGERACE("lungerace", "Hit it 10 times fast. Jump then lunge to go far; sword if you land close."),
         CART("cart", "Rail, TNT cart, flame bow."),
         XBOWCART("xbowcart", "Rail, TNT cart, fire, crossbow through it."),
         CRYSTAL("crystal", "Obsidian, crystal, hit it."),
@@ -109,10 +112,11 @@ public final class Practice {
     }
 
     static final int FLOOR = 230;          // the block players stand on
-    static final int LAVA = FLOOR - 20;
+    static final int LAVA = FLOOR - 26;
     static final int SPACING = 500;        // distance between two arenas
     static final int BASE = 3_000_000;
     static final int TRIES = 10;
+    static final double LAUNCH = 1.19;      // about 8 blocks up
     static final int LAYOUT_TICKS = 200;   // 10 seconds to arrange your items
     static final Random RNG = new Random();
     static final String TAG = "scriptedsmp_practice_bot";
@@ -127,6 +131,9 @@ public final class Practice {
         Vec3d anchor;                      // where the bot belongs
         final Map<BlockPos, BlockState> built = new HashMap<>();   // every block of the map
         final Set<BlockPos> floor = new HashSet<>();                // the parts you stand and place on
+        final List<BlockPos> shell = new ArrayList<>();             // lava lake and border wall
+        int lived;                         // ticks since the map was built
+        int waterless;                     // mlg: ticks on the ground without water
         final List<long[]> forced = new ArrayList<>();  // chunks we force-loaded
 
         int tries, hits, streak, best;
@@ -484,15 +491,15 @@ public final class Practice {
             BlockPos center = new BlockPos(root.getInt("arenaX", 0), FLOOR, root.getInt("arenaZ", 0));
             for (Session s : SESSIONS.values()) if (s.center.equals(center)) return;
             ServerWorld w = server.getOverworld();
-            for (int dx = -r - 1; dx <= r + 1; dx++) {
-                for (int dz = -r - 1; dz <= r + 1; dz++) {
-                    for (int y = LAVA + 1; y <= FLOOR + 40; y++) {
-                        BlockPos pos = center.add(dx, y - FLOOR, dz);
+            BlockPos.Mutable pos = new BlockPos.Mutable();
+            for (int dx = -r - 4; dx <= r + 4; dx++) {
+                for (int dz = -r - 4; dz <= r + 4; dz++) {
+                    for (int y = LAVA - 3; y <= FLOOR + 40; y++) {
+                        pos.set(center.getX() + dx, y, center.getZ() + dz);
                         if (!w.getBlockState(pos).isAir()) set(w, pos, Blocks.AIR.getDefaultState());
                     }
                 }
             }
-            Arenas.lava(w, center, r, false);
             for (int x = (center.getX() - 16) >> 4; x <= (center.getX() + 16) >> 4; x++) {
                 for (int z = (center.getZ() - 16) >> 4; z <= (center.getZ() + 16) >> 4; z++) w.setChunkForced(x, z, false);
             }
@@ -551,7 +558,7 @@ public final class Practice {
     }
 
     // ------------------------------------------------------------------ arena
-    static int radius(Mode m) { return m.lunge() ? 60 : 40; }
+    static int radius(Mode m) { return m.lunge() ? 76 : 56; }
 
     /** A slot far away from spawn where no mountain reaches into the arena. */
     static BlockPos findSpot(ServerWorld w, int slot) {
@@ -559,8 +566,8 @@ public final class Practice {
             int x = BASE + slot * SPACING;
             int z = BASE + row * SPACING;
             boolean clear = true;
-            for (int dx = -40; dx <= 40 && clear; dx += 40) {
-                for (int dz = -40; dz <= 40 && clear; dz += 40) {
+            for (int dx = -64; dx <= 64 && clear; dx += 32) {
+                for (int dz = -64; dz <= 64 && clear; dz += 32) {
                     w.getChunk((x + dx) >> 4, (z + dz) >> 4);
                     clear = w.getTopY(Heightmap.Type.WORLD_SURFACE, x + dx, z + dz) < LAVA - 5;
                 }
@@ -595,6 +602,15 @@ public final class Practice {
         }
         for (Entity e : w.getEntitiesByClass(Entity.class, box(s), e -> !(e instanceof PlayerEntity) && e != s.bot)) {
             e.discard();
+        }
+    }
+
+    static void relight(ServerWorld w, ServerPlayerEntity p, Session s) {
+        int r = radius(s.mode) + 4;
+        for (int x = (s.center.getX() - r) >> 4; x <= (s.center.getX() + r) >> 4; x++) {
+            for (int z = (s.center.getZ() - r) >> 4; z <= (s.center.getZ() + r) >> 4; z++) {
+                p.networkHandler.sendPacket(new LightUpdateS2CPacket(new ChunkPos(x, z), w.getLightingProvider(), null, null));
+            }
         }
     }
 
@@ -711,7 +727,7 @@ public final class Practice {
         if (s.done || s.resetIn > 0) return false;
 
         // stun slam: a hit from the floor throws you up, so the slam itself happens in the air
-        if (s.mode == Mode.STUNSLAM && p.isOnGround()) {
+        if (s.mode == Mode.STUNSLAM && p.isOnGround() && p.fallDistance <= 1.5) {
             s.launchIn = 1;
             sound(p, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f);
             bar(p, "Up you go - axe, then mace", Formatting.AQUA);
@@ -816,7 +832,7 @@ public final class Practice {
         sound(p, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f);
         hop(w, s);
         if (s.hard) raiseShield(s, true);
-        if (s.mode == Mode.LUNGEMACE) launch(p, 0, 1.25, 0); // about 8 blocks up
+        if (s.mode == Mode.LUNGEMACE) launch(p, 0, LAUNCH, 0);
     }
 
     static void launch(ServerPlayerEntity p, double x, double y, double z) {
@@ -867,6 +883,7 @@ public final class Practice {
         s.running = false;
         s.groundTicks = 0;
         s.launchIn = 0;
+        s.waterless = 0;
         boolean arranging = s.layout > 0;
 
         // stun slam and sword leave you where you are unless you fell
@@ -961,7 +978,7 @@ public final class Practice {
                 if (s.hard) k.put(3, axe);
             }
             case LUNGEMACE -> { k.put(0, spear); k.put(1, mace); if (s.hard) k.put(2, axe); }
-            case LUNGERACE -> k.put(0, spear);
+            case LUNGERACE -> { k.put(0, spear); k.put(1, sword.copy()); }
             case SWORD -> k.put(0, sword);
             case CART -> {
                 k.put(0, gear(w, "rail", 64));
@@ -1036,6 +1053,8 @@ public final class Practice {
         double dx = p.getX() - s.center.getX(), dz = p.getZ() - s.center.getZ();
         if (p.getEntityWorld() != w || dx * dx + dz * dz > 200 * 200) { end(p); return; } // teleported away
         s.age++;
+        s.lived++;
+        if (s.lived == 10 || s.lived == 40 || s.lived == 120) relight(w, p, s);
 
         if (p.age % 10 == 0) {
             p.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 60, 4, false, false, false));
@@ -1052,7 +1071,7 @@ public final class Practice {
         s.bot.extinguish();
 
         // fell into the lava (or far out of the arena): back to the platform
-        if (p.getY() < LAVA + 1.5 || dx * dx + dz * dz > 90 * 90) {
+        if (p.getY() < LAVA + 1.5 || dx * dx + dz * dz > (radius(s.mode) + 6) * (radius(s.mode) + 6)) {
             if (s.layout > 0) { s.age = 0; resetRound(p, w, s); s.age = 1; return; }
             // lunge platforms move, so go back to one that still exists
             BlockPos home = s.mode.lunge() && !s.pads.isEmpty() ? s.pads.get(0) : s.center;
@@ -1091,7 +1110,7 @@ public final class Practice {
             play(p, w, s);
         }
         if (s.launchIn > 0 && --s.launchIn == 0) {
-            launch(p, 0, 1.25, 0); // about 8 blocks
+            launch(p, 0, LAUNCH, 0);
             p.fallDistance = 0;
             sound(p, SoundEvents.ENTITY_WIND_CHARGE_WIND_BURST.value(), 1.0f);
         }
@@ -1130,14 +1149,18 @@ public final class Practice {
         }
 
         if (s.mode == Mode.MLG && s.running) {
-            if (p.isTouchingWater()) {
+            BlockPos feet = p.getBlockPos();
+            if (p.isTouchingWater() || w.getFluidState(feet).isIn(FluidTags.WATER)) {
                 s.running = false;
                 score(p, s);
                 if (!s.done) s.resetIn = 30;
-            } else if (p.isOnGround()) {
-                s.running = false;
-                miss(p, s, "Splat");
-                if (!s.done) s.resetIn = 30;
+            } else {
+                s.waterless = p.isOnGround() ? s.waterless + 1 : 0;
+                if (s.waterless > 3) {
+                    s.running = false;
+                    miss(p, s, "Splat");
+                    if (!s.done) s.resetIn = 30;
+                }
             }
         }
 
