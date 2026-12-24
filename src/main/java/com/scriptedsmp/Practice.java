@@ -620,11 +620,25 @@ public final class Practice {
             s.center.getX() + r, FLOOR + 80, s.center.getZ() + r);
     }
 
+    /** Anything left around the platform (spilled water, stray fire, blocks placed off the floor). */
+    static void wipe(ServerWorld w, Session s) {
+        BlockPos.Mutable pos = new BlockPos.Mutable();
+        for (int dx = -28; dx <= 28; dx++) {
+            for (int dz = -28; dz <= 28; dz++) {
+                for (int y = LAVA + 1; y <= FLOOR + 14; y++) {
+                    pos.set(s.center.getX() + dx, y, s.center.getZ() + dz);
+                    if (!w.getBlockState(pos).isAir()) set(w, pos, Blocks.AIR.getDefaultState());
+                }
+            }
+        }
+    }
+
     static void clearArena(MinecraftServer server, Session s) {
         ServerWorld w = server.getOverworld();
         try {
             sweep(w, s);
             Arenas.remove(w, s);
+            wipe(w, s);
         } catch (Throwable t) {
             t.printStackTrace();
         }
