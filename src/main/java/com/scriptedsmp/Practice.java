@@ -287,7 +287,7 @@ public final class Practice {
             ServerPlayerEntity p = handler.getPlayer();
             Session s = SESSIONS.remove(p.getUuid());
             if (s == null) return;
-            clearArena(server, s);
+            clearArena(server, s, false);
             giveBack(p); // the file stays, so joining again restores a second time to be sure
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -300,7 +300,7 @@ public final class Practice {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             for (Session s : new ArrayList<>(SESSIONS.values())) {
                 ServerPlayerEntity p = server.getPlayerManager().getPlayer(s.player);
-                if (p != null) end(p); else { SESSIONS.remove(s.player); clearArena(server, s); }
+                if (p != null) end(p); else { SESSIONS.remove(s.player); clearArena(server, s, false); }
             }
             Work.flush();
         });

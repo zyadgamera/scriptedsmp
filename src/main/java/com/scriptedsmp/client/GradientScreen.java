@@ -132,7 +132,7 @@ abstract class GradientScreen extends Screen {
         double x = (click.x() - left) / scale, y = (click.y() - top) / scale;
         for (Zone z : zones) {
             if (x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h) {
-                client.getSoundManager().play(PositionedSoundInstance.ui(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+                client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, 1.0f));
                 z.action.run();
                 return true;
             }
