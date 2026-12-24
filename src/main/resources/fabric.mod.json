@@ -3,11 +3,14 @@
   "id": "scriptedsmp",
   "version": "${version}",
   "name": "ScriptedSMP",
-  "description": "Immortality, nicknames, skins, PvP practice bots and a custom death sound.",
+  "description": "Immortality, nicknames, skins, PvP practice, Step Block and a custom death sound.",
   "environment": "*",
   "entrypoints": {
     "main": [
       "com.scriptedsmp.ScriptedSmp"
+    ],
+    "client": [
+      "com.scriptedsmp.client.ScriptedSmpClient"
     ]
   },
   "depends": {

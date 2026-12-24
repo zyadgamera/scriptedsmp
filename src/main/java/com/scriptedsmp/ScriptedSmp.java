@@ -188,9 +188,11 @@ public class ScriptedSmp implements ModInitializer {
     @java.lang.Override
     public void onInitialize() {
         load();
+        Net.init();
         Practice.init(); // first, so a /kill during practice is handled before immortality or keepinv
         Manhunt.init();
         Spleef.init();
+        StepBlock.init();
         CommandRegistrationCallback.EVENT.register((d, reg, env) -> register(d));
 
         // Immortality. Fabric runs ALLOW_DEATH *before* vanilla checks for a totem, so if we always
@@ -445,6 +447,7 @@ public class ScriptedSmp implements ModInitializer {
 
             .then(Manhunt.command())
             .then(Practice.command())
+            .then(StepBlock.command())
             .then(Spleef.command()));
     }
 

@@ -29,7 +29,9 @@ final class Arenas {
             case DIVEBOMB -> new Theme(Blocks.PRISMARINE_BRICKS, Blocks.DARK_PRISMARINE, Blocks.WAXED_COPPER_BLOCK, Blocks.SEA_LANTERN, Blocks.DARK_PRISMARINE);
             case LUNGERACE -> new Theme(Blocks.SMOOTH_QUARTZ, Blocks.WHITE_CONCRETE, Blocks.CYAN_CONCRETE, Blocks.SEA_LANTERN, Blocks.QUARTZ_PILLAR);
             case LUNGEMACE -> new Theme(Blocks.SMOOTH_QUARTZ, Blocks.WHITE_CONCRETE, Blocks.PURPLE_CONCRETE, Blocks.PEARLESCENT_FROGLIGHT, Blocks.PURPUR_PILLAR);
-            case CART, XBOWCART -> new Theme(Blocks.STONE_BRICKS, Blocks.POLISHED_ANDESITE, Blocks.IRON_BLOCK, Blocks.SHROOMLIGHT, Blocks.CHISELED_STONE_BRICKS);
+            case SMP -> new Theme(Blocks.SMOOTH_SANDSTONE, Blocks.CUT_SANDSTONE, Blocks.DARK_OAK_PLANKS, Blocks.OCHRE_FROGLIGHT, Blocks.STRIPPED_DARK_OAK_LOG);
+            case AXE -> new Theme(Blocks.SPRUCE_PLANKS, Blocks.STRIPPED_SPRUCE_WOOD, Blocks.DEEPSLATE_BRICKS, Blocks.SHROOMLIGHT, Blocks.SPRUCE_LOG);
+            case CART -> new Theme(Blocks.STONE_BRICKS, Blocks.POLISHED_ANDESITE, Blocks.IRON_BLOCK, Blocks.SHROOMLIGHT, Blocks.CHISELED_STONE_BRICKS);
             case CRYSTAL -> new Theme(Blocks.END_STONE_BRICKS, Blocks.END_STONE, Blocks.PURPUR_BLOCK, Blocks.PEARLESCENT_FROGLIGHT, Blocks.PURPUR_PILLAR);
             case ANCHOR -> new Theme(Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.POLISHED_BLACKSTONE, Blocks.GILDED_BLACKSTONE, Blocks.SHROOMLIGHT, Blocks.POLISHED_BASALT);
             case BOW -> new Theme(Blocks.MOSS_BLOCK, Blocks.GREEN_TERRACOTTA, Blocks.STRIPPED_OAK_LOG, Blocks.OCHRE_FROGLIGHT, Blocks.OAK_LOG);
@@ -38,7 +40,7 @@ final class Arenas {
     }
 
     static int platformRadius(Practice.Mode m) {
-        return m == Practice.Mode.SWORD || m == Practice.Mode.BOW ? 15 : 13;
+        return m.flat() ? 20 : m == Practice.Mode.BOW ? 15 : 13;
     }
 
     static void set(ServerWorld w, BlockPos pos, BlockState state) {
@@ -59,6 +61,9 @@ final class Arenas {
         if (s.mode.lunge()) return; // the lunge platforms are built as you go
         platform(w, s, t);
         rim(w, s, t);
+        if (s.mode.flat()) fightWall(w, s, t);
+        else spire(w, s, t);
+        islets(w, s, t);
         if (s.mode == Practice.Mode.DIVEBOMB) {
             ring(w, s, t, s.center.add(-27, 18, 0));
             ring(w, s, t, s.center.add(27, 18, 0));
@@ -95,13 +100,70 @@ final class Arenas {
         }
     }
 
+    /** A low wall with lamp posts so fights and combos stay on the floor. */
+    private static void fightWall(ServerWorld w, Practice.Session s, Theme t) {
+        int r = platformRadius(s.mode);
+        for (int dx = -r - 1; dx <= r + 1; dx++) {
+            for (int dz = -r - 1; dz <= r + 1; dz++) {
+                double d = Math.sqrt(dx * dx + dz * dz);
+                if (d <= r - 0.6 || d > r + 0.8) continue;
+                BlockPos base = s.center.add(dx, 0, dz);
+                if (d <= r + 0.4) s.floor.remove(base);
+                put(w, s, base, t.trim());
+                put(w, s, base.up(1), t.alt());
+                put(w, s, base.up(2), t.trim());
+                double a = Math.atan2(dz, dx);
+                if (Math.abs(Math.IEEEremainder(a, Math.PI / 8)) * r < 0.6) {
+                    put(w, s, base.up(3), t.pillar());
+                    put(w, s, base.up(4), t.light());
+                }
+                put(w, s, base.down(1), t.pillar());
+            }
+        }
+    }
+
+    /** A tapering spike under the platform. */
+    private static void spire(ServerWorld w, Practice.Session s, Theme t) {
+        for (int y = 5; y <= 14; y++) {
+            int r = (14 - y) / 3;
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    if (Math.abs(dx) + Math.abs(dz) > r) continue;
+                    put(w, s, s.center.add(dx, -y, dz), y % 4 == 0 ? t.trim() : t.pillar());
+                }
+            }
+        }
+        put(w, s, s.center.down(15), t.light());
+    }
+
+    /** Small floating rocks around the arena, each with its own lamp. */
+    private static void islets(ServerWorld w, Practice.Session s, Theme t) {
+        int far = platformRadius(s.mode) + 16;
+        for (int i = 0; i < 6; i++) {
+            double a = Math.PI / 3 * i + 0.3;
+            BlockPos mid = s.center.add((int) Math.round(Math.cos(a) * far), -6 + (i * 5) % 11, (int) Math.round(Math.sin(a) * far));
+            int size = 2 + i % 3;
+            for (int y = 0; y <= size + 1; y++) {
+                double r = size + 0.3 - y * 0.9;
+                for (int dx = -size; dx <= size; dx++) {
+                    for (int dz = -size; dz <= size; dz++) {
+                        if (dx * dx + dz * dz > r * r) continue;
+                        put(w, s, mid.add(dx, -y, dz), y == 0 ? t.floor() : y == 1 ? t.alt() : t.pillar());
+                    }
+                }
+            }
+            put(w, s, mid.up(1), t.trim());
+            put(w, s, mid.up(2), t.light());
+        }
+    }
+
     /** Lamp pillars and low walls just outside the fighting floor. */
     private static void rim(ServerWorld w, Practice.Session s, Theme t) {
         int r = platformRadius(s.mode) + 2;
         for (int i = 0; i < 8; i++) {
             double a = Math.PI / 4 * i + Math.PI / 8;
             BlockPos base = s.center.add((int) Math.round(Math.cos(a) * r), 0, (int) Math.round(Math.sin(a) * r));
-            int height = s.mode == Practice.Mode.DIVEBOMB ? 3 : 6;
+            int height = s.mode == Practice.Mode.DIVEBOMB || s.mode.flat() ? 3 : 6;
             for (int y = -4; y <= height; y++) put(w, s, base.up(y), y == -4 || y == 0 || y == height ? t.trim() : t.pillar());
             put(w, s, base.up(height + 1), t.light());
             put(w, s, base.down(5), t.light());
@@ -192,20 +254,26 @@ final class Arenas {
         });
     }
 
+    /** Takes the platform away at once. */
     static void remove(ServerWorld w, Practice.Session s) {
         List<BlockPos> all = new ArrayList<>(s.built.keySet());
         for (BlockPos pos : all) set(w, pos, Blocks.AIR.getDefaultState());
         s.built.clear();
         s.floor.clear();
         s.pads.clear();
-        for (BlockPos pos : s.shell) set(w, pos, Blocks.AIR.getDefaultState());
+    }
+
+    /** The lava and the wall are big, so they go over a few ticks. */
+    static void removeShell(ServerWorld w, Practice.Session s) {
+        for (BlockPos pos : s.shell) Work.add(() -> set(w, pos, Blocks.AIR.getDefaultState()));
         s.shell.clear();
     }
 
     private static void shell(ServerWorld w, Practice.Session s, int x, int y, int z, Block block) {
         BlockPos pos = new BlockPos(x, y, z);
         s.shell.add(pos);
-        set(w, pos, block.getDefaultState());
+        BlockState state = block.getDefaultState();
+        Work.add(() -> set(w, pos, state));
     }
 
     /** the same spot always gives the same number, so textures don't need to be stored */
@@ -292,7 +360,7 @@ final class Arenas {
             }
             BlockPos lamp = new BlockPos(x, top - length - 1, z);
             s.shell.add(lamp);
-            set(w, lamp, Blocks.SOUL_LANTERN.getDefaultState().with(Properties.HANGING, true));
+            Work.add(() -> set(w, lamp, Blocks.SOUL_LANTERN.getDefaultState().with(Properties.HANGING, true)));
         }
     }
 }
