@@ -14,12 +14,20 @@ import java.util.List;
 public final class PracticeScreen extends GradientScreen {
     private enum Page { HOME, MODES, PVP, OPTIONS, FRIEND, SETTINGS, UTILITIES }
 
+    /** texture, name, small line */
     private static final String[][] SECTIONS = {
-        {"gamemodes", "Gamemodes", "Drills: mace, lunge,", "cart, crystal, MLG"},
-        {"pvp", "PvP", "Bot 1v1s and", "duels with friends"},
-        {"settings", "Settings", "Damage, maps,", "reset key"},
-        {"utilities", "Utilities", "Step Block,", "stats, layouts"},
+        {"gamemodes", "Gamemodes", "11 drills"},
+        {"pvp", "PvP", "Bot 1v1s"},
+        {"friends", "Friends", "Duel someone"},
+        {"stepblock", "Step Block", "Party game"},
+        {"utilities", "Utilities", "Records"},
+        {"settings", "Settings", "Your rules"},
     };
+    private static final int[] ACCENT = {0xFF9FD65C, 0xFFE8735A, 0xFF5CD6C0, 0xFFF2B455, 0xFFB79CFF, 0xFF8FB8FF};
+    private static final int ART_W = 270, ART_H = 480;
+    private final float[] hover = new float[SECTIONS.length];
+    private int[][] jag = new int[0][0];
+    private int jagW, jagH;
     private static final String[][] SETTINGS = {
         {"nofall", "No fall damage"}, {"god", "Take no damage"}, {"fkey", "Swap-hand key (F) resets"},
         {"maps", "Random maps"}, {"layout", "10s layout timer"},
@@ -60,7 +68,7 @@ public final class PracticeScreen extends GradientScreen {
     @Override
     protected void draw(DrawContext g) {
         switch (page) {
-            case HOME -> home(g);
+            case HOME -> {} // drawn full screen
             case MODES -> modes(g, false);
             case PVP -> modes(g, true);
             case OPTIONS -> options(g);
@@ -70,23 +78,88 @@ public final class PracticeScreen extends GradientScreen {
         }
     }
 
-    private void home(DrawContext g) {
-        title(g, "PRACTICE", "choose a section");
-        Page[] go = {Page.MODES, Page.PVP, Page.SETTINGS, Page.UTILITIES};
-        for (int i = 0; i < SECTIONS.length; i++) {
+    @Override protected boolean fullScreen() { return page == Page.HOME; }
+
+    /** the torn edges between panels; worked out once per window size */
+    private void tear(int row) {
+        if (jagW == width && jagH == height) return;
+        jagW = width;
+        jagH = height;
+        int rows = height / row + 2, step = Math.max(1, width / 320);
+        java.util.Random random = new java.util.Random(4);
+        jag = new int[SECTIONS.length + 1][rows];
+        for (int edge = 1; edge < SECTIONS.length; edge++) {
+            int at = 0;
+            for (int r = 0; r < rows; r++) {
+                if (random.nextInt(3) > 0) at = Math.max(-2, Math.min(2, at + random.nextInt(3) - 1));
+                jag[edge][r] = at * step;
+            }
+        }
+    }
+
+    @Override
+    protected void drawFull(DrawContext g) {
+        int n = SECTIONS.length, row = Math.max(5, height / 48);
+        tear(row);
+
+        // the panel under the mouse grows and the rest make room
+        float total = 0;
+        for (int i = 0; i < n; i++) total += 1 + 0.75f * hover[i];
+        float[] edge = new float[n + 1];
+        for (int i = 0; i < n; i++) edge[i + 1] = edge[i] + width * (1 + 0.75f * hover[i]) / total;
+        int over = -1;
+        for (int i = 0; i < n; i++) if (mx >= edge[i] && mx < edge[i + 1] && my >= 0 && my < height) over = i;
+        for (int i = 0; i < n; i++) hover[i] += ((i == over ? 1 : 0) - hover[i]) * frame();
+
+        g.fill(0, 0, width, height, 0xFF07070F);
+        int widest = (int) (width * 1.75f / (n + 0.75f)) + 12;
+        int artW = Math.max(widest, height * ART_W / ART_H + 1);
+        int artH = artW * ART_H / ART_W;
+        for (int i = 0; i < n; i++) {
             String[] section = SECTIONS[i];
-            Page to = go[i];
-            int x = 6 + i * 103, y = 36;
-            float v = tile(g, section[0], x, y, 99, 212, false, () -> go(to));
-            int lift = Math.round(v * 2);
-            Identifier image = Identifier.of("scriptedsmp", "textures/gui/" + section[0] + ".png");
-            g.drawTexture(RenderPipelines.GUI_TEXTURED, image, x + 2, y + 2 - lift, 0, 0, 95, 128, 96, 128);
-            g.drawCenteredTextWithShadow(textRenderer, section[1], x + 49, y + 142 - lift, 0xFFFFFFFF);
-            g.drawCenteredTextWithShadow(textRenderer, section[2], x + 49, y + 162 - lift, 0xFFB9BCD6);
-            g.drawCenteredTextWithShadow(textRenderer, section[3], x + 49, y + 173 - lift, 0xFFB9BCD6);
-            // selection bar grows under the card you're on
-            int half = Math.round(40 * v);
-            g.fill(x + 49 - half, y + 200 - lift, x + 49 + half, y + 203 - lift, hue(x / 90.0));
+            Identifier art = Identifier.of("scriptedsmp", "textures/gui/" + section[0] + ".png");
+            int x0 = Math.round(edge[i]), x1 = Math.round(edge[i + 1]);
+            // panels rise into place one after another when the menu opens
+            int rise = Math.round((1 - ease((sincePage() - i * 45) / 320f)) * height * 0.25f);
+            int artX = (x0 + x1 - artW) / 2, artY = (height - artH) / 2;
+            for (int r = 0, y = rise; y < height; r++, y += row) {
+                int a = x0 + jag[i][r % jag[i].length], b = x1 + jag[i + 1][r % jag[i + 1].length];
+                int h = Math.min(row, height - y);
+                g.drawTexture(RenderPipelines.GUI_TEXTURED, art, a, y, a - artX, y - rise - artY, b - a, h, artW, artH);
+                if (i > 0) g.fill(a, y, a + 1, y + h, 0xFF000000);
+            }
+            float v = hover[i];
+            g.fill(x0 + 3, rise, x1 - 3, height, (int) (0x58 * (1 - v)) << 24);
+            g.fillGradient(x0 + 3, height * 11 / 20 + rise, x1 - 3, height, 0x00000000, 0xE6000000);
+
+            int left = x0 + 7, room = x1 - x0 - 12;
+            String name = section[1];
+            float size = Math.min(1 + 0.45f * v, room / (float) textRenderer.getWidth(name));
+            int baseY = height - 34 + rise;
+            g.getMatrices().pushMatrix();
+            g.getMatrices().translate(left, baseY - 9 * size);
+            g.getMatrices().scale(size, size);
+            g.drawTextWithShadow(textRenderer, name, 0, 0, 0xFFFFFFFF);
+            g.getMatrices().popMatrix();
+            int line = Math.round(Math.min(18, room) + (room - Math.min(18, room)) * v);
+            g.fill(left, baseY + 2, left + line, baseY + 4, ACCENT[i]);
+            String small = textRenderer.trimToWidth(v > 0.6f && i < 2 ? "Click to open" : section[2], room);
+            g.drawTextWithShadow(textRenderer, small, left, baseY + 9, mix(0xFF9A9CB0, 0xFFFFFFFF, v));
+
+            int index = i;
+            zone(x0, 0, x1 - x0, height, () -> pickSection(index));
+        }
+        g.drawTextWithShadow(textRenderer, "ScriptedSMP Practice", 9, 10, 0xFFFFFFFF);
+    }
+
+    private void pickSection(int index) {
+        switch (index) {
+            case 0 -> go(Page.MODES);
+            case 1 -> go(Page.PVP);
+            case 2 -> go(Page.FRIEND);
+            case 3 -> send("util|step|-|-");
+            case 4 -> go(Page.UTILITIES);
+            default -> go(Page.SETTINGS);
         }
     }
 
@@ -154,7 +227,7 @@ public final class PracticeScreen extends GradientScreen {
 
     private void friend(DrawContext g) {
         title(g, "FRIEND DUEL", friends.isEmpty() ? "nobody else is online" : "pick a player, then a kit");
-        back(g, Page.PVP);
+        back(g, Page.HOME);
         for (int i = 0; i < Math.min(friends.size(), 12); i++) {
             String name = friends.get(i);
             button(g, "f" + i, name, 40 + (i % 3) * 114, 40 + (i / 3) * 22, 110, 18, name.equals(friend), () -> friend = name);

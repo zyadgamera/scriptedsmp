@@ -40,6 +40,15 @@ abstract class GradientScreen extends Screen {
 
     protected abstract void draw(DrawContext g);
 
+    /** pages that use the whole window instead of the small canvas */
+    protected boolean fullScreen() { return false; }
+    protected void drawFull(DrawContext g) {}
+
+    /** how far the hover animations move this frame, 0..1 */
+    protected float frame() { return frame; }
+    protected long sincePage() { return Util.getMeasuringTimeMs() - pageStart; }
+    protected void zone(int x, int y, int w, int h, Runnable action) { zones.add(new Zone(x, y, w, h, action)); }
+
     static float ease(float t) {
         t = Math.max(0, Math.min(1, t));
         return 1 - (1 - t) * (1 - t) * (1 - t);
@@ -69,6 +78,15 @@ abstract class GradientScreen extends Screen {
         frame = Math.min(1, (now - last) / 90f);
         last = now;
         double t = (now - opened) / 2500.0;
+        if (fullScreen()) {
+            scale = 1;
+            left = top = 0;
+            mx = mouseX;
+            my = mouseY;
+            zones.clear();
+            drawFull(g);
+            return;
+        }
 
         float appear = ease((now - opened) / 250f);
         int alpha = (int) (appear * 215) << 24;
