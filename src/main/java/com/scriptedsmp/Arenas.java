@@ -29,7 +29,7 @@ final class Arenas {
             case DIVEBOMB -> new Theme(Blocks.PRISMARINE_BRICKS, Blocks.DARK_PRISMARINE, Blocks.WAXED_COPPER_BLOCK, Blocks.SEA_LANTERN, Blocks.DARK_PRISMARINE);
             case LUNGERACE -> new Theme(Blocks.SMOOTH_QUARTZ, Blocks.WHITE_CONCRETE, Blocks.CYAN_CONCRETE, Blocks.SEA_LANTERN, Blocks.QUARTZ_PILLAR);
             case LUNGEMACE -> new Theme(Blocks.SMOOTH_QUARTZ, Blocks.WHITE_CONCRETE, Blocks.PURPLE_CONCRETE, Blocks.PEARLESCENT_FROGLIGHT, Blocks.PURPUR_PILLAR);
-            case SMP -> new Theme(Blocks.SMOOTH_SANDSTONE, Blocks.CUT_SANDSTONE, Blocks.DARK_OAK_PLANKS, Blocks.OCHRE_FROGLIGHT, Blocks.STRIPPED_DARK_OAK_LOG);
+            case SMP -> new Theme(Blocks.SMOOTH_SANDSTONE, Blocks.SMOOTH_RED_SANDSTONE, Blocks.DARK_OAK_PLANKS, Blocks.OCHRE_FROGLIGHT, Blocks.STRIPPED_DARK_OAK_LOG);
             case AXE -> new Theme(Blocks.SPRUCE_PLANKS, Blocks.STRIPPED_SPRUCE_WOOD, Blocks.DEEPSLATE_BRICKS, Blocks.SHROOMLIGHT, Blocks.SPRUCE_LOG);
             case CART -> new Theme(Blocks.STONE_BRICKS, Blocks.POLISHED_ANDESITE, Blocks.IRON_BLOCK, Blocks.SHROOMLIGHT, Blocks.CHISELED_STONE_BRICKS);
             case CRYSTAL -> new Theme(Blocks.END_STONE_BRICKS, Blocks.END_STONE, Blocks.PURPUR_BLOCK, Blocks.PEARLESCENT_FROGLIGHT, Blocks.PURPUR_PILLAR);
@@ -81,7 +81,7 @@ final class Arenas {
                 Block block;
                 if (d > r - 1) block = t.trim();
                 else if (d < 2.5) block = (dx + dz & 1) == 0 ? t.trim() : t.alt();
-                else if (Math.abs(d - 7) < 0.55) block = t.alt();
+                else if (Math.abs(d - 7) < 0.55 || (s.mode.flat() && Math.abs(d - 14) < 0.55)) block = t.alt();
                 else if (dx == 0 || dz == 0) block = t.alt();
                 else block = t.floor();
                 if ((Math.abs(dx) == 6 && Math.abs(dz) == 6) || (Math.abs(dx) == 10 && dz == 0) || (dx == 0 && Math.abs(dz) == 10)) block = t.light();

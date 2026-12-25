@@ -35,6 +35,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtSizeTracker;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.LightUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.UpdateSelectedSlotS2CPacket;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.registry.Registries;
@@ -355,6 +356,9 @@ public final class Practice {
             spawnBot(w, s);
             s.layout = newMode && !mode.equals(Mode.MLG) ? LAYOUT_TICKS : 0;
             resetRound(p, w, s);
+            // every mode starts on your first hotbar slot
+            p.getInventory().setSelectedSlot(0);
+            p.networkHandler.sendPacket(new UpdateSelectedSlotS2CPacket(0));
         } catch (Throwable t) {
             t.printStackTrace();
             end(p);
