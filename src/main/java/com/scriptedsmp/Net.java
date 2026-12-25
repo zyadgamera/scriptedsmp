@@ -29,13 +29,29 @@ public final class Net {
         PayloadTypeRegistry.playC2S().register(Pick.ID, Pick.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Pick.ID, (payload, context) -> {
             ServerPlayerEntity p = context.player();
-            // same permission the /smp command needs
-            if (!CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK).test(p.getCommandSource())) return;
             String[] a = payload.data().split("\\|", -1);
-            if (a.length == 4 && a[0].equals("practice")) {
-                Practice.pick(p, a[1], a[2], a[3]);
-            } else if (a.length == 4 && a[0].equals("step")) {
-                StepBlock.pick(p, a[1], a[2], a[3]);
+            if (a.length != 4) return;
+            if (a[0].equals("duel")) { // fighting a friend needs no permission
+                Duels.challenge(p, a[1], a[2]);
+                return;
+            }
+            // everything else needs the same permission the /smp command needs
+            if (!CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK).test(p.getCommandSource())) return;
+            switch (a[0]) {
+                case "practice" -> Practice.pick(p, a[1], a[2], a[3]);
+                case "step" -> StepBlock.pick(p, a[1], a[2], a[3]);
+                case "set" -> {
+                    if (java.util.List.of(Practice.SETTINGS).contains(a[1])) Practice.set(p.getUuid(), a[1], a[2].equals("1"));
+                }
+                case "util" -> {
+                    switch (a[1]) {
+                        case "stats" -> Practice.stats(p);
+                        case "layout" -> Practice.resetLayouts(p);
+                        case "step" -> StepBlock.menu(p);
+                        default -> { }
+                    }
+                }
+                default -> { }
             }
         });
     }

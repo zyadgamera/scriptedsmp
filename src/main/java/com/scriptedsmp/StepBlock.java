@@ -167,7 +167,7 @@ public final class StepBlock {
             }));
     }
 
-    private static int menu(ServerPlayerEntity p) {
+    static int menu(ServerPlayerEntity p) {
         MinecraftServer server = p.getEntityWorld().getServer();
         StringBuilder data = new StringBuilder("step|");
         for (ServerPlayerEntity other : server.getPlayerManager().getPlayerList()) {
@@ -202,7 +202,7 @@ public final class StepBlock {
         g.color = color;
         g.cooldown = cooldown;
         for (UUID id : LOBBY) {
-            if (server.getPlayerManager().getPlayer(id) != null) g.players.add(id);
+            if (server.getPlayerManager().getPlayer(id) != null && !Duels.in(id)) g.players.add(id);
         }
         if (g.players.isEmpty()) {
             source.sendError(Text.literal("Add players first: /smp stepblock add @a"));

@@ -1,76 +1,193 @@
 package com.scriptedsmp.client;
 
 import com.scriptedsmp.Catalog;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 
-/** Page 1: pick a mode. Page 2: pick its options and difficulty. */
+import java.util.ArrayList;
+import java.util.List;
+
+/** Home (four tall cards), then a section, then a mode's options. */
 public final class PracticeScreen extends GradientScreen {
-    private Catalog.Entry chosen;
-    private String variant = "";
+    private enum Page { HOME, MODES, PVP, OPTIONS, FRIEND, SETTINGS, UTILITIES }
+
+    private static final String[][] SECTIONS = {
+        {"gamemodes", "Gamemodes", "Drills: mace, lunge,", "cart, crystal, MLG"},
+        {"pvp", "PvP", "Bot 1v1s and", "duels with friends"},
+        {"settings", "Settings", "Damage, maps,", "reset key"},
+        {"utilities", "Utilities", "Step Block,", "stats, layouts"},
+    };
+    private static final String[][] SETTINGS = {
+        {"nofall", "No fall damage"}, {"god", "Take no damage"}, {"fkey", "Swap-hand key (F) resets"},
+        {"maps", "Random maps"}, {"layout", "10s layout timer"},
+    };
+
     private static int difficulty = 1;
+    private static Page last = Page.HOME;
+    private final boolean[] on = new boolean[SETTINGS.length];
+    private final List<String> friends = new ArrayList<>();
+    private Page page;
+    private Catalog.Entry chosen;
+    private String variant = "", map = "random", friend = "";
 
-    public PracticeScreen() { super("Practice"); }
+    public PracticeScreen(String bits, String names) {
+        super("Practice");
+        for (int i = 0; i < on.length; i++) on[i] = i < bits.length() && bits.charAt(i) == '1';
+        for (String name : names.split(",")) if (!name.isEmpty()) friends.add(name);
+        page = last;
+    }
 
-    private static ItemStack icon(Catalog.Entry e) {
-        return new ItemStack(Registries.ITEM.get(Identifier.ofVanilla(e.icon())));
+    private static ItemStack icon(String id) {
+        return new ItemStack(Registries.ITEM.get(Identifier.ofVanilla(id)));
+    }
+
+    private void go(Page next) {
+        page = next;
+        if (next != Page.OPTIONS) last = next;
+        newPage();
     }
 
     private void open(Catalog.Entry e) {
         chosen = e;
-        variant = e == null || e.variants().length == 0 ? "" : e.variants()[0];
-        newPage();
+        variant = e.variants().length == 0 ? "" : e.variants()[0];
+        map = "random";
+        go(Page.OPTIONS);
     }
 
     @Override
     protected void draw(DrawContext g) {
-        if (chosen == null) modes(g);
-        else options(g);
+        switch (page) {
+            case HOME -> home(g);
+            case MODES -> modes(g, false);
+            case PVP -> modes(g, true);
+            case OPTIONS -> options(g);
+            case FRIEND -> friend(g);
+            case SETTINGS -> settings(g);
+            case UTILITIES -> utilities(g);
+        }
     }
 
-    private void modes(DrawContext g) {
-        title(g, "PRACTICE", "pick a mode");
-        for (int i = 0; i < Catalog.MODES.length; i++) {
-            Catalog.Entry e = Catalog.MODES[i];
-            int row = i / 5, inRow = Math.min(5, Catalog.MODES.length - row * 5);
+    private void home(DrawContext g) {
+        title(g, "PRACTICE", "choose a section");
+        Page[] go = {Page.MODES, Page.PVP, Page.SETTINGS, Page.UTILITIES};
+        for (int i = 0; i < SECTIONS.length; i++) {
+            String[] section = SECTIONS[i];
+            Page to = go[i];
+            int x = 6 + i * 103, y = 36;
+            float v = tile(g, section[0], x, y, 99, 212, false, () -> go(to));
+            int lift = Math.round(v * 2);
+            Identifier image = Identifier.of("scriptedsmp", "textures/gui/" + section[0] + ".png");
+            g.drawTexture(RenderPipelines.GUI_TEXTURED, image, x + 2, y + 2 - lift, 0, 0, 95, 128, 96, 128);
+            g.drawCenteredTextWithShadow(textRenderer, section[1], x + 49, y + 142 - lift, 0xFFFFFFFF);
+            g.drawCenteredTextWithShadow(textRenderer, section[2], x + 49, y + 162 - lift, 0xFFB9BCD6);
+            g.drawCenteredTextWithShadow(textRenderer, section[3], x + 49, y + 173 - lift, 0xFFB9BCD6);
+            // selection bar grows under the card you're on
+            int half = Math.round(40 * v);
+            g.fill(x + 49 - half, y + 200 - lift, x + 49 + half, y + 203 - lift, hue(x / 90.0));
+        }
+    }
+
+    private void back(DrawContext g, Page to) {
+        button(g, "back", "< Back", 6, 6, 56, 16, false, () -> go(to));
+    }
+
+    private void modes(DrawContext g, boolean pvp) {
+        title(g, pvp ? "PVP" : "GAMEMODES", pvp ? "fight the bot or a friend" : "pick a drill");
+        back(g, Page.HOME);
+        List<Catalog.Entry> list = new ArrayList<>();
+        for (Catalog.Entry e : Catalog.MODES) if (e.pvp() == pvp) list.add(e);
+        int count = list.size() + (pvp ? 1 : 0);
+        for (int i = 0; i < count; i++) {
+            Catalog.Entry e = i < list.size() ? list.get(i) : null;
+            int row = i / 5, inRow = Math.min(5, count - row * 5);
             int x = (W - (inRow * 80 - 4)) / 2 + (i % 5) * 80, y = 38 + row * 68;
-            int lift = Math.round(tile(g, e.id(), x, y, 76, 62, false, () -> open(e)) * 2);
+            String key = e == null ? "friend" : e.id();
+            int lift = Math.round(tile(g, key, x, y, 76, 62, false, () -> {
+                if (e == null) go(Page.FRIEND); else open(e);
+            }) * 2);
             g.getMatrices().pushMatrix();
             g.getMatrices().translate(x + 22, y + 6 - lift);
             g.getMatrices().scale(2, 2);
-            g.drawItem(icon(e), 0, 0);
+            g.drawItem(icon(e == null ? "player_head" : e.icon()), 0, 0);
             g.getMatrices().popMatrix();
-            g.drawCenteredTextWithShadow(textRenderer, e.title(), x + 38, y + 47 - lift, 0xFFFFFFFF);
+            g.drawCenteredTextWithShadow(textRenderer, e == null ? "Friend Duel" : e.title(), x + 38, y + 47 - lift, 0xFFFFFFFF);
         }
     }
 
     private void options(DrawContext g) {
         title(g, chosen.title().toUpperCase(), chosen.help());
-        g.getMatrices().pushMatrix();
-        g.getMatrices().translate(W / 2f - 20, 38);
-        g.getMatrices().scale(2.5f, 2.5f);
-        g.drawItem(icon(chosen), 0, 0);
-        g.getMatrices().popMatrix();
+        back(g, chosen.pvp() ? Page.PVP : Page.MODES);
 
         int n = chosen.variants().length;
         for (int i = 0; i < n; i++) {
             int row = i / 5, inRow = Math.min(5, n - row * 5);
-            int w = 80, x = (W - (inRow * (w + 4) - 4)) / 2 + (i % 5) * (w + 4), y = 92 + row * 24;
+            int x = (W - (inRow * 82 - 4)) / 2 + (i % 5) * 82, y = 38 + row * 22;
             String v = chosen.variants()[i];
-            button(g, chosen.id() + v, chosen.labels()[i], x, y, w, 20, v.equals(variant), () -> variant = v);
+            button(g, chosen.id() + v, chosen.labels()[i], x, y, 78, 18, v.equals(variant), () -> variant = v);
         }
 
-        g.drawCenteredTextWithShadow(textRenderer, "Difficulty", W / 2, 150, 0xFFB9BCD6);
-        for (int i = 0; i < 3; i++) {
+        String[] maps = Catalog.maps(chosen.id());
+        g.drawCenteredTextWithShadow(textRenderer, "Map", W / 2, 88, 0xFFB9BCD6);
+        int mapCount = maps.length > 1 ? maps.length + 1 : 1;
+        for (int i = 0; i < mapCount; i++) {
+            String m = maps.length > 1 ? (i == 0 ? "random" : maps[i - 1]) : maps[0];
+            int row = i / 5, inRow = Math.min(5, mapCount - row * 5);
+            int x = (W - (inRow * 82 - 4)) / 2 + (i % 5) * 82, y = 99 + row * 21;
+            button(g, "map" + m, m, x, y, 78, 17, m.equals(map) || maps.length == 1, () -> map = m);
+        }
+
+        g.drawCenteredTextWithShadow(textRenderer, "Difficulty", W / 2, 148, 0xFFB9BCD6);
+        int levels = chosen.pvp() ? 4 : 3;
+        for (int i = 0; i < levels; i++) {
             int level = i;
-            button(g, "diff" + i, Catalog.DIFFICULTIES[i], 86 + i * 84, 163, 80, 22, difficulty == i, () -> difficulty = level);
+            button(g, "diff" + i, Catalog.DIFFICULTIES[i], (W - (levels * 84 - 4)) / 2 + i * 84, 160, 80, 22,
+                Math.min(difficulty, levels - 1) == i, () -> difficulty = level);
         }
 
-        button(g, "start", "START", 130, 200, 160, 28, true,
-            () -> send("practice|" + chosen.id() + "|" + variant + "|" + difficulty));
-        button(g, "back", "Back", 130, 234, 78, 18, false, () -> open(null));
-        button(g, "stop", "Stop practice", 212, 234, 78, 18, false, () -> send("practice|stop||0"));
+        button(g, "start", "START", 130, 196, 160, 28, true, () -> send("practice|" + chosen.id() + "|" + variant + ":" + map
+            + "|" + Math.min(difficulty, levels - 1)));
+        button(g, "stop", "Stop practice", 154, 234, 112, 18, false, () -> send("practice|stop||0"));
+    }
+
+    private void friend(DrawContext g) {
+        title(g, "FRIEND DUEL", friends.isEmpty() ? "nobody else is online" : "pick a player, then a kit");
+        back(g, Page.PVP);
+        for (int i = 0; i < Math.min(friends.size(), 12); i++) {
+            String name = friends.get(i);
+            button(g, "f" + i, name, 40 + (i % 3) * 114, 40 + (i / 3) * 22, 110, 18, name.equals(friend), () -> friend = name);
+        }
+        if (friend.isEmpty()) return;
+        g.drawCenteredTextWithShadow(textRenderer, "Kit", W / 2, 134, 0xFFB9BCD6);
+        for (int i = 0; i < Catalog.DUEL_KITS.length; i++) {
+            String[] kit = Catalog.DUEL_KITS[i];
+            button(g, "kit" + i, kit[1], 44 + (i % 4) * 84, 148 + (i / 4) * 28, 80, 22, false,
+                () -> send("duel|" + friend + "|" + kit[0] + "|-"));
+        }
+    }
+
+    private void settings(DrawContext g) {
+        title(g, "SETTINGS", "saved for next time");
+        back(g, Page.HOME);
+        for (int i = 0; i < SETTINGS.length; i++) {
+            int k = i;
+            button(g, SETTINGS[i][0], SETTINGS[i][1] + (on[i] ? ":  ON" : ":  OFF"), 100, 40 + i * 32, 220, 24, on[i], () -> {
+                on[k] = !on[k];
+                net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
+                    new com.scriptedsmp.Net.Pick("set|" + SETTINGS[k][0] + "|" + (on[k] ? 1 : 0) + "|-"));
+            });
+        }
+        g.drawCenteredTextWithShadow(textRenderer, "Rebind reset: Controls > Swap Item With Offhand", W / 2, 208, 0xFFB9BCD6);
+    }
+
+    private void utilities(DrawContext g) {
+        title(g, "UTILITIES", "extras");
+        back(g, Page.HOME);
+        button(g, "step", "Step Block setup", 130, 48, 160, 26, false, () -> send("util|step|-|-"));
+        button(g, "stats", "My records", 130, 84, 160, 26, false, () -> send("util|stats|-|-"));
+        button(g, "layout", "Reset saved layouts", 130, 120, 160, 26, false, () -> send("util|layout|-|-"));
+        button(g, "stop", "Stop practice", 130, 156, 160, 26, false, () -> send("practice|stop||0"));
     }
 }

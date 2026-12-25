@@ -193,7 +193,8 @@ public class ScriptedSmp implements ModInitializer {
         Manhunt.init();
         Spleef.init();
         StepBlock.init();
-        CommandRegistrationCallback.EVENT.register((d, reg, env) -> register(d));
+        Duels.init();
+        CommandRegistrationCallback.EVENT.register((d, reg, env) -> { register(d); d.register(Duels.command()); });
 
         // Immortality. Fabric runs ALLOW_DEATH *before* vanilla checks for a totem, so if we always
         // cancelled the death the totem would never pop. Fix: if the player is holding a totem (and

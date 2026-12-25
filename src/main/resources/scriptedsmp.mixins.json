@@ -6,7 +6,9 @@
     "PlayerEntityMixin",
     "PlayerManagerMixin",
     "LivingEntityMixin",
-    "AdvancementMixin"
+    "AdvancementMixin",
+    "ExplosionMixin",
+    "SwapHandsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

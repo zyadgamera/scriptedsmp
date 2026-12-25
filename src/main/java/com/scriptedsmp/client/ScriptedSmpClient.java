@@ -9,8 +9,12 @@ public final class ScriptedSmpClient implements ClientModInitializer {
     public void onInitializeClient() {
         ClientPlayNetworking.registerGlobalReceiver(Net.Open.ID, (payload, context) -> {
             String data = payload.data();
-            context.client().setScreen(data.startsWith("step|")
-                ? new StepScreen(data.substring(5)) : new PracticeScreen());
+            if (data.startsWith("step|")) {
+                context.client().setScreen(new StepScreen(data.substring(5)));
+            } else {
+                String[] a = data.split("\\|", -1);
+                context.client().setScreen(new PracticeScreen(a.length > 1 ? a[1] : "", a.length > 2 ? a[2] : ""));
+            }
         });
     }
 }

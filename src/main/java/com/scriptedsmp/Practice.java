@@ -11,6 +11,10 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.PotionContentsComponent;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.Potions;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
@@ -89,18 +93,22 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class Practice {
 
+
     enum Mode {
-        SMP("smp"), AXE("axe"), SWORD("sword"), STUNSLAM("stunslam"), STUNWEB("stunweb"), DIVEBOMB("divebomb"),
+        SMP("smp"), AXE("axe"), SWORDPVP("swordpvp"), NETHPOT("nethpot"), UHC("uhc"), CARTPVP("cartpvp"),
+        MACEPVP("macepvp"), ELYPVP("elypvp"), SWORD("sword"), STUNSLAM("stunslam"), STUNWEB("stunweb"), DIVEBOMB("divebomb"),
         LUNGEMACE("lungemace"), LUNGERACE("lungerace"), CART("cart"), CRYSTAL("crystal"), ANCHOR("anchor"),
         BOW("bow"), MLG("mlg");
 
         final String id, help;
-        Mode(String id) { this.id = id; this.help = Catalog.entry(id).help(); }
+        Mode(String id) { this.id = id; this.help = Catalog.entry(id) == null ? "" : Catalog.entry(id).help(); }
         boolean lunge() { return this == LUNGEMACE || this == LUNGERACE; }
         /** a real fight: the bot walks, hits back and you have normal health */
-        boolean duel() { return this == SMP || this == AXE; }
+        boolean duel() { return ordinal() <= CARTPVP.ordinal(); }
+        /** kits for fighting a friend; there is no bot for these */
+        boolean friendOnly() { return this == MACEPVP || this == ELYPVP; }
         /** flat walled arena, made for combos */
-        boolean flat() { return duel() || this == SWORD; }
+        boolean flat() { return duel() || friendOnly() || this == SWORD; }
         /** modes where you set up an explosion against the clock */
         boolean boom() { return this == CART || this == CRYSTAL || this == ANCHOR; }
         /** best = lowest number */
@@ -128,8 +136,14 @@ public final class Practice {
         boolean splat, landed;             // mlg
         int settled;                       // mlg: ticks since reaching the ground
         String mlg = "water";              // mlg: the item for this round
-        float botHp = 20;                  // duel
-        int lastHit = -100, botCool, guard, guardCool, strafe = 1, wins, losses;
+        final Brain brain = new Brain();
+        int strafe = 1, wins, losses;
+        String map = "classic";
+        int arena = 13;                    // half the width of the floor
+        final List<BlockPos> placed = new ArrayList<>(); // webs and rails the bot put down
+        int again;                         // ticks until a finished run restarts
+        int combo, lastBoom = -100;        // crystal combo
+        boolean npc() { return diff == 3; }
         boolean lit;                       // lighting has been sent after building
         int litAt = -1;
         int slot;
@@ -173,9 +187,10 @@ public final class Practice {
         LiteralArgumentBuilder<ServerCommandSource> root = CommandManager.literal("practice")
             .executes(ctx -> menu(ctx.getSource().getPlayerOrThrow()));
         for (Mode m : Mode.values()) {
+            if (m.friendOnly()) continue;
             LiteralArgumentBuilder<ServerCommandSource> node = CommandManager.literal(m.id)
                 .executes(ctx -> start(ctx.getSource().getPlayerOrThrow(), m, 0, ""));
-            for (int d = 0; d < 3; d++) {
+            for (int d = 0; d < 4; d++) {
                 int level = d;
                 node.then(CommandManager.literal(Catalog.DIFFICULTIES[d].toLowerCase())
                     .executes(ctx -> start(ctx.getSource().getPlayerOrThrow(), m, level, "")));
@@ -192,12 +207,7 @@ public final class Practice {
             }))
             .then(CommandManager.literal("stats").executes(ctx -> stats(ctx.getSource().getPlayerOrThrow())))
             .then(CommandManager.literal("layout").executes(ctx -> redoLayout(ctx.getSource().getPlayerOrThrow()))
-                .then(CommandManager.literal("reset").executes(ctx -> {
-                    ServerPlayerEntity p = ctx.getSource().getPlayerOrThrow();
-                    try { Files.deleteIfExists(dataFile("layouts", p.getUuid())); } catch (Exception e) { e.printStackTrace(); }
-                    p.sendMessage(Text.literal("Saved layouts cleared.").formatted(Formatting.GREEN), false);
-                    return 1;
-                })))
+                .then(CommandManager.literal("reset").executes(ctx -> resetLayouts(ctx.getSource().getPlayerOrThrow()))))
             .then(CommandManager.literal("stop").executes(ctx -> {
                 ServerPlayerEntity p = ctx.getSource().getPlayerOrThrow();
                 if (!SESSIONS.containsKey(p.getUuid())) {
@@ -209,6 +219,12 @@ public final class Practice {
             }));
     }
 
+    static int resetLayouts(ServerPlayerEntity p) {
+        try { Files.deleteIfExists(dataFile("layouts", p.getUuid())); } catch (Exception e) { e.printStackTrace(); }
+        p.sendMessage(Text.literal("Saved layouts cleared.").formatted(Formatting.GREEN), false);
+        return 1;
+    }
+
     static void pick(ServerPlayerEntity p, String mode, String variant, String difficulty) {
         if (StepBlock.playing(p.getUuid())) return;
         if (mode.equals("stop")) {
@@ -217,7 +233,7 @@ public final class Practice {
         }
         for (Mode m : Mode.values()) {
             if (!m.id.equals(mode)) continue;
-            int diff = difficulty.equals("0") ? 0 : difficulty.equals("2") ? 2 : 1;
+            int diff = difficulty.matches("[0-3]") ? Integer.parseInt(difficulty) : 1;
             start(p, m, diff, variant);
         }
     }
@@ -228,10 +244,11 @@ public final class Practice {
 
     /** Opens the screen; without the mod on your computer you get a chat list instead. */
     static int menu(ServerPlayerEntity p) {
-        if (Net.open(p, "practice|")) return 1;
+        if (Net.open(p, openData(p))) return 1;
         p.sendMessage(Text.literal("Practice - click a mode (install the mod on your game for the full menu)")
             .formatted(Formatting.GOLD, Formatting.BOLD), false);
         for (Mode m : Mode.values()) {
+            if (m.friendOnly()) continue;
             var line = Text.empty().append(button(m.id, "/smp practice " + m.id, Formatting.AQUA))
                 .append(Text.literal(" ")).append(button("hard", "/smp practice " + m.id + " hard", Formatting.RED))
                 .append(Text.literal("  " + m.help).formatted(Formatting.GRAY));
@@ -260,8 +277,10 @@ public final class Practice {
                 Session s = SESSIONS.get(p.getUuid());
                 // mlg: nothing hurts, but a fall that would have killed you counts as a splat
                 if (s.mode == Mode.MLG && source.isIn(DamageTypeTags.IS_FALL) && amount >= p.getMaxHealth()) s.splat = true;
-                // no fall or wall damage; outside duels other damage is soaked by Resistance V
-                return !source.isIn(DamageTypeTags.IS_FALL) && !source.getName().equals("flyIntoWall");
+                if (setting(p.getUuid(), "god")) return false;
+                boolean fall = source.isIn(DamageTypeTags.IS_FALL) || source.getName().equals("flyIntoWall");
+                // outside duels any damage that gets through is soaked by Resistance V
+                return !fall || (s.mode != Mode.MLG && !setting(p.getUuid(), "nofall"));
             }
             return true;
         });
@@ -308,12 +327,16 @@ public final class Practice {
     }
 
     // ------------------------------------------------------------------ start / stop
-    static int start(ServerPlayerEntity p, Mode mode, int diff, String variant) {
+    static int start(ServerPlayerEntity p, Mode mode, int diff, String variantAndMap) {
+        String[] parts = variantAndMap.split(":", 2);
+        String variant = parts[0];
+        String wanted = parts.length > 1 ? parts[1] : "random";
+        if (mode.friendOnly() || Duels.in(p.getUuid())) return 0;
         MinecraftServer server = p.getEntityWorld().getServer();
         ServerWorld w = server.getOverworld();
         Catalog.Entry entry = Catalog.entry(mode.id);
         if (entry.variants().length > 0 && !List.of(entry.variants()).contains(variant)) variant = entry.variants()[0];
-        LAST.put(p.getUuid(), new String[]{mode.id, variant, "" + diff});
+        LAST.put(p.getUuid(), new String[]{mode.id, variant + ":" + wanted, "" + diff});
 
         Session old = SESSIONS.remove(p.getUuid());
         boolean newMode = old == null || old.mode != mode || !old.variant.equals(variant);
@@ -333,14 +356,20 @@ public final class Practice {
         s.mode = mode;
         s.diff = diff;
         s.hard = diff == 2;
+        if (diff == 3 && !mode.duel()) s.diff = 0;
         s.variant = variant;
         Set<Integer> used = new HashSet<>();
         for (Session other : SESSIONS.values()) used.add(other.slot);
         if (old != null) s.slot = old.slot;
         while (used.contains(s.slot)) s.slot++;
         s.center = SPOTS.computeIfAbsent(s.slot, slot -> findSpot(w, slot));
+        s.map = Arenas.pick(mode, wanted, setting(p.getUuid(), "maps"), old == null ? "" : old.map);
+        s.arena = Arenas.halfSize(mode, s.map);
         // switching modes keeps the lava and the wall when they are the same size, which is much faster
-        if (old != null) clearArena(server, old, old.center.equals(s.center) && radius(old.mode) == radius(mode));
+        boolean keep = old != null && old.center.equals(s.center) && radius(old.mode) == radius(mode)
+            && old.map.equals("classic") && s.map.equals("classic");
+        if (old != null) clearArena(server, old, keep);
+        if (old != null && !keep) Work.flush(); // the old map has to be gone before the new one goes down
         if (DIRTY.contains(s.center)) { Work.flush(); DIRTY.clear(); }
         recordArena(p.getUuid(), s); // so it can be removed even after a crash
 
@@ -354,7 +383,7 @@ public final class Practice {
         try {
             buildArena(w, s);
             spawnBot(w, s);
-            s.layout = newMode && !mode.equals(Mode.MLG) ? LAYOUT_TICKS : 0;
+            s.layout = newMode && !mode.equals(Mode.MLG) && setting(p.getUuid(), "layout") ? LAYOUT_TICKS : 0;
             resetRound(p, w, s);
             // every mode starts on your first hotbar slot
             p.getInventory().setSelectedSlot(0);
@@ -365,7 +394,7 @@ public final class Practice {
             p.sendMessage(Text.literal("Practice failed to start: " + t).formatted(Formatting.RED), false);
             return 0;
         }
-        p.sendMessage(Text.literal(entry.title() + " (" + Catalog.DIFFICULTIES[diff].toLowerCase() + "). " + entry.help() + "  ")
+        p.sendMessage(Text.literal(entry.title() + " (" + Catalog.DIFFICULTIES[diff].toLowerCase() + ", " + s.map + " map). " + entry.help() + "  F resets.  ")
             .formatted(Formatting.AQUA).append(button("Menu", "/smp practice", Formatting.LIGHT_PURPLE))
             .append(Text.literal(" ")).append(button("Stop", "/smp practice stop", Formatting.RED)), false);
         return 1;
@@ -468,7 +497,7 @@ public final class Practice {
     }
 
     static String describe(Mode m, int v) {
-        if (m.boom()) return v + " ticks";
+        if (m.boom()) return String.format("%.2fs", v / 20.0);
         if (m == Mode.LUNGERACE || m == Mode.BOW) return String.format("%.1fs", v / 20.0);
         if (m == Mode.SWORD) return v + " hit combo";
         if (m.duel()) return v + " round win streak";
@@ -647,7 +676,7 @@ public final class Practice {
 
     static void buildArena(ServerWorld w, Session s) {
         int cx = s.center.getX(), cz = s.center.getZ();
-        int r = s.mode.lunge() ? 16 : Arenas.platformRadius(s.mode) + 4;
+        int r = s.mode.lunge() ? 16 : s.arena + 4;
         for (int x = (cx - r) >> 4; x <= (cx + r) >> 4; x++) {
             for (int z = (cz - r) >> 4; z <= (cz + r) >> 4; z++) {
                 w.setChunkForced(x, z, true);
@@ -688,8 +717,9 @@ public final class Practice {
     /** Anything left around the platform (spilled water, stray fire, blocks placed off the floor). */
     static void wipe(ServerWorld w, Session s) {
         int cx = s.center.getX(), cz = s.center.getZ();
-        for (int dx = -28; dx <= 28; dx++) {
-            for (int dz = -28; dz <= 28; dz++) {
+        int r = Math.max(28, s.arena + 3);
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
                 int x = cx + dx, z = cz + dz;
                 Work.add(() -> {
                     BlockPos.Mutable pos = new BlockPos.Mutable();
@@ -755,17 +785,19 @@ public final class Practice {
         bot.getAttributeInstance(EntityAttributes.MAX_HEALTH).setBaseValue(1024);
         bot.setHealth(1024);
 
-        boolean diamond = (s.mode == Mode.SWORD || s.mode.duel()) && s.variant.equals("diamond");
+        boolean diamond = s.mode == Mode.SWORDPVP || s.mode == Mode.UHC || (s.mode == Mode.SWORD || s.mode.duel()) && s.variant.equals("diamond");
         bot.equipStack(EquipmentSlot.HEAD, gear(w, diamond ? "diamond_helmet" : "netherite_helmet", 1, "protection", 4));
         bot.equipStack(EquipmentSlot.CHEST, gear(w, diamond ? "diamond_chestplate" : "netherite_chestplate", 1, "protection", 4));
         bot.equipStack(EquipmentSlot.LEGS, gear(w, diamond ? "diamond_leggings" : "netherite_leggings", 1, "protection", 4));
         bot.equipStack(EquipmentSlot.FEET, gear(w, diamond ? "diamond_boots" : "netherite_boots", 1, "protection", 4));
-        if (shields(s) || s.mode.duel()) bot.equipStack(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
-        if (s.mode.duel()) {
-            String weapon = (diamond ? "diamond_" : "netherite_") + (s.mode == Mode.AXE ? "axe" : "sword");
-            bot.equipStack(EquipmentSlot.MAINHAND, gear(w, weapon, 1, "sharpness", 5));
+        if (shields(s) || (s.mode.duel() && Brain.shields(s.mode))) bot.equipStack(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+        if (s.mode.duel()) bot.equipStack(EquipmentSlot.MAINHAND, gear(w, Brain.weapon(s), 1));
+        if (s.mode == Mode.ANCHOR) {
+            ItemStack totems = new ItemStack(Items.TOTEM_OF_UNDYING);
+            totems.set(DataComponentTypes.MAX_STACK_SIZE, 99);
+            totems.setCount(99);
+            bot.equipStack(EquipmentSlot.OFFHAND, totems);
         }
-
         s.anchor = new Vec3d(s.center.getX() + 0.5, FLOOR + 1, s.center.getZ() + 0.5);
         bot.refreshPositionAndAngles(s.anchor.x, s.anchor.y, s.anchor.z, 180, 0);
         s.bot = bot;
@@ -789,6 +821,7 @@ public final class Practice {
 
     /** Returns whether the hit should really land on the bot. It can never die. */
     static boolean botDamaged(Session s, DamageSource source, float amount) {
+        if (s.npc() && s.mode.duel()) { s.brain.lastHit = -100; }
         ServerWorld w = (ServerWorld) s.bot.getEntityWorld();
         ServerPlayerEntity p = w.getServer().getPlayerManager().getPlayer(s.player);
         if (p == null) return false;
@@ -798,7 +831,7 @@ public final class Practice {
             return false;
         }
         if (source.getAttacker() != p || s.layout > 0) return false;
-        if (s.mode.duel()) return duelHit(p, w, s, source, amount);
+        if (s.mode.duel()) return s.brain.hit(p, w, s, source, amount);
         if (s.mode == Mode.BOW) {
             if (source.getSource() != p && !s.done && s.resetIn == 0) {
                 source.getSource().discard();
@@ -820,7 +853,7 @@ public final class Practice {
         if (s.done || s.resetIn > 0) return false;
 
         // stun slam: a hit from the floor throws you up, so the slam itself happens in the air
-        if (s.mode == Mode.STUNSLAM && s.variant.equals("wind") && p.isOnGround() && p.fallDistance <= 1.5) {
+        if (s.mode == Mode.STUNSLAM && p.isOnGround() && p.fallDistance <= 1.5) {
             s.launchIn = 1;
             sound(p, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f);
             bar(p, "Up you go - axe, then mace", Formatting.AQUA);
@@ -852,6 +885,12 @@ public final class Practice {
                 // hits closer together than the bot's hurt time don't count, so spam clicking gains nothing
                 // (the attack cooldown is already reset by the time we get here, so it can't be used)
                 if (s.groundTicks > 0 && s.age - s.groundTicks < 10) return true;
+                // a spammed swing is weak: it breaks the combo instead of counting
+                if (amount < 9) {
+                    s.streak = 0;
+                    bar(p, "Too early - wait for your attack to recharge", Formatting.RED);
+                    return true;
+                }
                 s.streak = s.age - s.groundTicks <= 30 ? s.streak + 1 : 1; // groundTicks = last good hit
                 s.groundTicks = s.age;
                 if (s.streak > s.best) s.best = s.streak;
@@ -962,14 +1001,68 @@ public final class Practice {
     static void finish(ServerPlayerEntity p, Session s, String result) {
         s.done = true;
         s.resetIn = 0;
+        s.again = 60;
         raiseShield(s, false);
-        p.sendMessage(Text.literal("Done! " + result + ".  ").formatted(Formatting.GOLD)
-            .append(Text.literal("[Do it again]").styled(st -> st.withColor(Formatting.GREEN).withBold(true)
-                .withClickEvent(new ClickEvent.RunCommand("/smp practice again"))))
-            .append(Text.literal("  "))
-            .append(button("Menu", "/smp practice", Formatting.LIGHT_PURPLE))
-            .append(Text.literal("  "))
-            .append(button("Stop", "/smp practice stop", Formatting.RED)), false);
+        p.sendMessage(Text.literal("Done! " + result + ". Going again in 3s (F resets now).").formatted(Formatting.GOLD), false);
+    }
+
+    static void restart(ServerPlayerEntity p, ServerWorld w, Session s) {
+        s.done = false;
+        s.again = 0;
+        s.tries = s.hits = s.streak = s.best = 0;
+        resetRound(p, w, s);
+    }
+
+    /** true = the key was used for practice, so don't swap hands */
+    public static boolean resetKey(ServerPlayerEntity p) {
+        Session s = SESSIONS.get(p.getUuid());
+        if (s == null || !setting(p.getUuid(), "fkey")) return false;
+        ServerWorld w = p.getEntityWorld().getServer().getOverworld();
+        s.layout = 0;
+        s.wins = s.losses = s.combo = 0;
+        s.age = 0; // moves you back in front of the bot
+        restart(p, w, s);
+        s.age = 1;
+        p.setHealth(p.getMaxHealth());
+        Net.open(p, openData(p)); // change mode or difficulty, or just close it and go
+        return true;
+    }
+
+    /** Arenas are never damaged by explosions. */
+    public static boolean protects(ServerWorld w, Vec3d at) {
+        if (w != w.getServer().getOverworld()) return false;
+        for (Session s : SESSIONS.values()) if (near(s.center, at)) return true;
+        return Duels.protects(at);
+    }
+
+    static boolean near(BlockPos center, Vec3d at) {
+        return Math.abs(at.x - center.getX()) < 80 && Math.abs(at.z - center.getZ()) < 80 && at.y > FLOOR - 40;
+    }
+
+    // ------------------------------------------------------------------ settings
+    static final String[] SETTINGS = {"nofall", "god", "fkey", "maps", "layout"};
+
+    static boolean setting(UUID id, String key) {
+        return SETTING_CACHE.computeIfAbsent(id, k -> readData("settings", k)).getBoolean(key, !key.equals("god"));
+    }
+
+    static void set(UUID id, String key, boolean value) {
+        setting(id, key);
+        NbtCompound all = SETTING_CACHE.get(id);
+        all.putBoolean(key, value);
+        writeData("settings", id, all);
+    }
+
+    static final Map<UUID, NbtCompound> SETTING_CACHE = new ConcurrentHashMap<>();
+
+    static String openData(ServerPlayerEntity p) {
+        StringBuilder out = new StringBuilder("practice|");
+        for (String key : SETTINGS) out.append(setting(p.getUuid(), key) ? '1' : '0');
+        out.append('|');
+        for (ServerPlayerEntity other : p.getEntityWorld().getServer().getPlayerManager().getPlayerList()) {
+            if (other != p) out.append(other.getGameProfile().name()).append(',');
+        }
+        return out.toString();
     }
 
     /** Puts the player, bot and arena back to the start of a round. */
@@ -986,10 +1079,13 @@ public final class Practice {
         s.landed = false;
         s.settled = 0;
         s.cartWait = 0;
-        s.botHp = 20;
-        s.botCool = 30;
-        s.guard = 0;
-        s.guardCool = 40;
+        s.brain.reset(s);
+        s.again = 0;
+        for (BlockPos pos : s.placed) {
+            BlockState state = w.getBlockState(pos);
+            if (state.isOf(Blocks.COBWEB) || state.isOf(Blocks.RAIL)) set(w, pos, Blocks.AIR.getDefaultState());
+        }
+        s.placed.clear();
         boolean arranging = s.layout > 0;
 
         // stun slam and sword leave you where you are unless you fell
@@ -1087,14 +1183,14 @@ public final class Practice {
         p.playerScreenHandler.setCursorStack(ItemStack.EMPTY);
         var inv = p.getInventory();
         inv.clear();
-        boolean diamond = (s.mode == Mode.SWORD || s.mode.duel()) && s.variant.equals("diamond");
+        boolean diamond = s.mode == Mode.SWORDPVP || s.mode == Mode.UHC || (s.mode == Mode.SWORD || s.mode.duel()) && s.variant.equals("diamond");
         String tier = diamond ? "diamond_" : "netherite_";
         p.equipStack(EquipmentSlot.HEAD, gear(w, tier + "helmet", 1, "protection", 4, "unbreaking", 3, "mending", 1));
         p.equipStack(EquipmentSlot.LEGS, gear(w, tier + "leggings", 1, "protection", 4, "unbreaking", 3, "mending", 1));
         p.equipStack(EquipmentSlot.FEET, s.mode == Mode.MLG ? ItemStack.EMPTY
             : gear(w, tier + "boots", 1, "protection", 4, "feather_falling", 4, "unbreaking", 3, "mending", 1));
         ItemStack chest = gear(w, tier + "chestplate", 1, "protection", 4, "unbreaking", 3, "mending", 1);
-        boolean wings = s.mode == Mode.DIVEBOMB || (s.mode == Mode.STUNSLAM && s.variant.equals("firework"));
+        boolean wings = s.mode == Mode.DIVEBOMB || s.mode == Mode.ELYPVP || (s.mode == Mode.STUNSLAM && s.variant.equals("firework"));
         p.equipStack(EquipmentSlot.CHEST, wings && s.layout == 0
             ? gear(w, "elytra", 1, "unbreaking", 3, "mending", 1) : chest.copy());
 
@@ -1115,6 +1211,34 @@ public final class Practice {
                 k.put(0, sword); k.put(1, axe); k.put(2, gear(w, "golden_apple", 16)); k.put(3, gear(w, "cobweb", 8));
                 k.put(4, gear(w, "water_bucket", 1)); k.put(5, gear(w, "ender_pearl", 8));
                 k.put(6, gear(w, "bow", 1, "power", 4, "unbreaking", 3)); k.put(40, shield); k.put(9, gear(w, "arrow", 16));
+                k.put(7, gear(w, "oak_log", 32)); k.put(8, totem);
+                k.put(10, potion(Items.SPLASH_POTION, Potions.STRONG_STRENGTH)); k.put(11, potion(Items.SPLASH_POTION, Potions.STRONG_SWIFTNESS));
+                k.put(12, potion(Items.SPLASH_POTION, Potions.LONG_FIRE_RESISTANCE)); k.put(13, gear(w, "experience_bottle", 64));
+            }
+            case SWORDPVP -> k.put(0, sword);
+            case NETHPOT -> {
+                k.put(0, sword); k.put(1, gear(w, "golden_apple", 16)); k.put(2, potion(Items.SPLASH_POTION, Potions.STRONG_STRENGTH));
+                k.put(3, potion(Items.SPLASH_POTION, Potions.STRONG_SWIFTNESS)); k.put(40, totem);
+                for (int slot = 4; slot < 36; slot++) if (!k.containsKey(slot)) k.put(slot, potion(Items.SPLASH_POTION, Potions.STRONG_HEALING));
+            }
+            case UHC -> {
+                k.put(0, sword); k.put(1, axe); k.put(2, gear(w, "golden_apple", 8)); k.put(3, gear(w, "cobweb", 8));
+                k.put(4, gear(w, "water_bucket", 1)); k.put(5, gear(w, "lava_bucket", 1)); k.put(6, gear(w, "oak_planks", 64));
+                k.put(7, gear(w, "bow", 1, "power", 2)); k.put(8, crossbow.copy()); k.put(40, shield); k.put(9, gear(w, "arrow", 24));
+            }
+            case CARTPVP -> {
+                k.put(0, sword); k.put(1, gear(w, "rail", 16)); k.put(2, gear(w, "tnt_minecart", 1));
+                k.put(3, gear(w, "bow", 1, "flame", 1, "power", 3, "infinity", 1)); k.put(4, gear(w, "golden_apple", 8));
+                k.put(5, gear(w, "tnt_minecart", 1)); k.put(6, gear(w, "tnt_minecart", 1)); k.put(7, gear(w, "tnt_minecart", 1));
+                k.put(40, shield); k.put(9, arrows);
+            }
+            case MACEPVP -> {
+                k.put(0, sword); k.put(1, axe); k.put(2, mace); k.put(3, charges); k.put(4, gear(w, "ender_pearl", 8));
+                k.put(5, gear(w, "golden_apple", 16)); k.put(40, totem);
+            }
+            case ELYPVP -> {
+                k.put(0, sword); k.put(1, mace); k.put(2, rockets); k.put(3, chest); k.put(4, gear(w, "golden_apple", 16));
+                k.put(40, totem);
             }
             case AXE -> {
                 k.put(0, axe); k.put(1, sword); k.put(2, crossbow.copy()); k.put(3, gear(w, "golden_apple", 4));
@@ -1172,6 +1296,10 @@ public final class Practice {
         p.playerScreenHandler.sendContentUpdates();
     }
 
+    static ItemStack potion(Item item, RegistryEntry<Potion> type) {
+        return PotionContentsComponent.createStack(item, type);
+    }
+
     /** Building blocks, carts and arrows never run out; gear never wears down. */
     static void refill(ServerPlayerEntity p, Session s) {
         var inv = p.getInventory();
@@ -1181,7 +1309,7 @@ public final class Practice {
             if (stack.isEmpty()) continue;
             if (stack.isDamageable() && stack.getDamage() > 0) stack.setDamage(0);
             if (stack.isOf(Items.TNT_MINECART)) haveCart = true;
-            if (s.mode.duel() || s.mode == Mode.MLG) continue; // those are limited, like a real fight
+            if (s.mode.duel() || s.mode.friendOnly() || s.mode == Mode.MLG) continue; // those are limited, like a real fight
             if (stack.isOf(Items.WIND_CHARGE) || stack.isOf(Items.RAIL) || stack.isOf(Items.COBWEB) || stack.isOf(Items.ARROW)
                 || stack.isOf(Items.OBSIDIAN) || stack.isOf(Items.END_CRYSTAL) || stack.isOf(Items.RESPAWN_ANCHOR)
                 || stack.isOf(Items.GLOWSTONE) || stack.isOf(Items.FIREWORK_ROCKET)) {
@@ -1232,7 +1360,7 @@ public final class Practice {
             p.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 60, 4, false, false, false));
             p.addStatusEffect(new StatusEffectInstance(StatusEffects.FIRE_RESISTANCE, 60, 0, false, false, false));
         }
-        if (!s.mode.duel()) {
+        if (!s.mode.duel() || setting(p.getUuid(), "god")) {
             p.setHealth(p.getMaxHealth());
             p.extinguish();
         }
@@ -1245,7 +1373,7 @@ public final class Practice {
         s.bot.extinguish();
 
         // fell into the lava (or far out of the arena): back to the platform
-        if (p.getY() < LAVA + 1.5 || dx * dx + dz * dz > (radius(s.mode) + 6) * (radius(s.mode) + 6)) {
+        if (p.getY() < (s.map.equals("classic") ? LAVA + 1.5 : FLOOR - 8) || dx * dx + dz * dz > (radius(s.mode) + 6) * (radius(s.mode) + 6)) {
             if (s.layout > 0) { s.age = 0; resetRound(p, w, s); s.age = 1; return; }
             // lunge platforms move, so go back to one that still exists
             BlockPos home = s.mode.lunge() && !s.pads.isEmpty() ? s.pads.get(0) : s.center;
@@ -1283,6 +1411,8 @@ public final class Practice {
             }
         } else if (!s.done) {
             play(p, w, s);
+        } else if (s.again > 0 && --s.again == 0) {
+            restart(p, w, s);
         }
         if (s.launchIn > 0 && --s.launchIn == 0) {
             launch(p, 0, LAUNCH, 0);
@@ -1346,7 +1476,7 @@ public final class Practice {
             }
         }
 
-        if (s.mode.boom()) {
+        if (s.mode.boom() && !(s.mode == Mode.CRYSTAL && s.variant.equals("combo"))) {
             if (s.startTick < 0) {
                 Block first = s.mode == Mode.CRYSTAL ? Blocks.OBSIDIAN : s.mode == Mode.ANCHOR ? Blocks.RESPAWN_ANCHOR : Blocks.RAIL;
                 for (BlockPos pos : s.floor) {
@@ -1357,23 +1487,34 @@ public final class Practice {
                 int limit = s.diff == 0 ? 60 : s.diff == 1 ? 40 : 25;
                 if (ticks > limit) {
                     s.streak = 0;
-                    bar(p, "Miss, over " + limit + " ticks", Formatting.RED);
+                    bar(p, String.format("Miss, over %.2fs", limit / 20.0), Formatting.RED);
                     s.resetIn = 20;
                 } else {
-                    bar(p, ticks + " ticks", Formatting.YELLOW);
+                    bar(p, String.format("%.2fs", ticks / 20.0), Formatting.YELLOW);
                 }
             }
         }
     }
 
     static void exploded(ServerPlayerEntity p, Session s) {
+        if (s.mode == Mode.CRYSTAL && s.variant.equals("combo")) {
+            int gap = s.age - s.lastBoom;
+            if (gap < 3) return; // one crystal, several damage events
+            s.combo = gap <= 40 ? s.combo + 1 : 1;
+            s.lastBoom = s.age;
+            s.startTick = -1;
+            sound(p, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, Math.min(2f, 0.6f + s.combo * 0.1f));
+            bar(p, s.combo == 1 ? "Combo 1 - keep them coming" : String.format("Combo %d   %.2fs since the last", s.combo, gap / 20.0), Formatting.GREEN);
+            if (s.combo >= 2) record(p, s, gap);
+            return;
+        }
         if (s.startTick < 0) return;
         int ticks = s.age - s.startTick;
         s.streak++;
         s.best = s.best == 0 ? ticks : Math.min(s.best, ticks); // best = fastest
         sound(p, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f);
         sparks((ServerWorld) s.bot.getEntityWorld(), s, ParticleTypes.TOTEM_OF_UNDYING, 30);
-        bar(p, "Boom in " + ticks + " ticks   Fastest " + s.best + "   Streak " + s.streak, Formatting.GREEN);
+        bar(p, String.format("Boom in %.2fs   Fastest %.2fs   Streak %d", ticks / 20.0, s.best / 20.0, s.streak), Formatting.GREEN);
         record(p, s, ticks);
         s.resetIn = 34; // 1.7 seconds
     }
@@ -1382,7 +1523,7 @@ public final class Practice {
     static void moveBot(ServerWorld w, Session s) {
         MannequinEntity bot = s.bot;
         if (s.mode.duel()) {
-            duelTick(w, s);
+            s.brain.tick(w, s);
         } else if (s.mode == Mode.SWORD) {
             // real knockback; only brought back if it is knocked off or too far away
             Vec3d at = new Vec3d(bot.getX(), bot.getY(), bot.getZ());
@@ -1418,43 +1559,6 @@ public final class Practice {
         }
     }
 
-    // ------------------------------------------------------------------ duels
-    static boolean duelHit(ServerPlayerEntity p, ServerWorld w, Session s, DamageSource source, float amount) {
-        if (s.resetIn > 0) return false;
-        boolean direct = source.getSource() == p;
-        if (s.age - s.lastHit < 10) return false; // same as vanilla: it can't be hit again yet
-        boolean axe = direct && p.getMainHandStack().isIn(ItemTags.AXES);
-        if (s.shieldOn) {
-            if (axe) {
-                raiseShield(s, false);
-                s.guard = 0;
-                s.guardCool = 100;
-                sound(p, SoundEvents.ITEM_SHIELD_BREAK.value(), 1.0f);
-                bar(p, "Shield broken - go!", Formatting.YELLOW);
-            } else {
-                sound(p, SoundEvents.ITEM_SHIELD_BLOCK.value(), 1.0f);
-                bar(p, "Blocked - axe it", Formatting.RED);
-            }
-            s.lastHit = s.age;
-            return false;
-        }
-        s.lastHit = s.age;
-        s.botHp -= amount * 0.2f; // about what full armour would let through
-        sparks(w, s, ParticleTypes.CRIT, 8);
-        if (s.botHp <= 0) {
-            s.wins++;
-            s.streak++;
-            record(p, s, s.streak);
-            sound(p, SoundEvents.ENTITY_PLAYER_LEVELUP, 1.0f);
-            sparks(w, s, ParticleTypes.TOTEM_OF_UNDYING, 60);
-            bar(p, "Round won!   You " + s.wins + " - " + s.losses + " Bot", Formatting.GREEN);
-            s.resetIn = 40;
-        } else {
-            bar(p, "Bot " + (int) Math.ceil(s.botHp) + " HP   You " + s.wins + " - " + s.losses + " Bot", Formatting.GOLD);
-        }
-        return true;
-    }
-
     static void lose(ServerPlayerEntity p, Session s) {
         if (s.resetIn > 0) return;
         s.losses++;
@@ -1462,63 +1566,6 @@ public final class Practice {
         bar(p, "Round lost   You " + s.wins + " - " + s.losses + " Bot", Formatting.RED);
         sound(p, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f);
         s.resetIn = 40;
-    }
-
-    /** Walks up, strafes, swings on a cooldown and sometimes blocks. Harder = faster and smarter. */
-    static void duelTick(ServerWorld w, Session s) {
-        MannequinEntity bot = s.bot;
-        ServerPlayerEntity p = w.getServer().getPlayerManager().getPlayer(s.player);
-        if (p == null) return;
-        double fx = bot.getX() - s.center.getX() - 0.5, fz = bot.getZ() - s.center.getZ() - 0.5;
-        if (bot.getY() < FLOOR - 2 || fx * fx + fz * fz > 21 * 21) placeBot(s);
-        if (s.layout > 0 || s.resetIn > 0) return;
-
-        double x = p.getX() - bot.getX(), z = p.getZ() - bot.getZ();
-        double flat = Math.sqrt(x * x + z * z);
-        double reach = 2.7 + s.diff * 0.2;
-
-        // shield
-        if (s.guard > 0 && --s.guard == 0) raiseShield(s, false);
-        if (s.guardCool > 0) s.guardCool--;
-        else if (s.guard == 0 && s.diff > 0 && flat < 4 && RNG.nextInt(s.hard ? 30 : 60) == 0) {
-            s.guard = 12 + RNG.nextInt(16);
-            s.guardCool = s.hard ? 50 : 90;
-            raiseShield(s, true);
-        }
-
-        // movement: only while it isn't being knocked back
-        if (bot.isOnGround() && s.age - s.lastHit > 7 && flat > 0.01) {
-            double speed = s.diff == 0 ? 0.13 : s.diff == 1 ? 0.2 : 0.26;
-            if (s.shieldOn) speed *= 0.35;
-            double dx = x / flat, dz = z / flat;
-            double forward = flat > 2.3 ? 1 : flat < 1.6 ? -0.5 : 0;
-            if (RNG.nextInt(25) == 0) s.strafe = -s.strafe;
-            double side = s.diff > 0 && flat < 5 ? s.strafe * (s.hard ? 0.8 : 0.45) : 0;
-            double vy = bot.getVelocity().y;
-            // hard bot jumps to crit and to climb out of your combo
-            if (s.hard && flat < 3.5 && RNG.nextInt(20) == 0) vy = 0.42;
-            bot.setVelocity((dx * forward - dz * side) * speed, vy, (dz * forward + dx * side) * speed);
-        }
-
-        // attack
-        if (s.botCool > 0) s.botCool--;
-        else if (!s.shieldOn && bot.getEyePos().distanceTo(p.getBoundingBox().getCenter()) <= reach + 0.3) {
-            s.botCool = (s.mode == Mode.AXE ? 26 : 16) - s.diff * 2 + RNG.nextInt(4);
-            bot.swingHand(Hand.MAIN_HAND, true);
-            float damage = 12 + s.diff * 4;
-            if (s.mode == Mode.AXE) damage *= 1.3f;
-            if (!bot.isOnGround() && bot.getVelocity().y < 0) damage *= 1.5f;
-            boolean blocking = p.isBlocking();
-            // a source with a position but no mob, so world difficulty (even peaceful) doesn't change it
-            DamageSource hit = new DamageSource(w.getRegistryManager().getOrThrow(RegistryKeys.DAMAGE_TYPE)
-                .getOrThrow(DamageTypes.MOB_ATTACK), new Vec3d(bot.getX(), bot.getY(), bot.getZ()));
-            p.damage(w, hit, damage);
-            if (blocking && (s.mode == Mode.AXE || s.hard && RNG.nextInt(4) == 0)) {
-                p.getItemCooldownManager().set(p.getActiveItem(), 100);
-                p.clearActiveItem();
-                sound(p, SoundEvents.ITEM_SHIELD_BREAK.value(), 1.0f);
-            }
-        }
     }
 
     // ------------------------------------------------------------------ feedback

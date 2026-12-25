@@ -31,7 +31,9 @@ final class Arenas {
             case LUNGEMACE -> new Theme(Blocks.SMOOTH_QUARTZ, Blocks.WHITE_CONCRETE, Blocks.PURPLE_CONCRETE, Blocks.PEARLESCENT_FROGLIGHT, Blocks.PURPUR_PILLAR);
             case SMP -> new Theme(Blocks.SMOOTH_SANDSTONE, Blocks.SMOOTH_RED_SANDSTONE, Blocks.DARK_OAK_PLANKS, Blocks.OCHRE_FROGLIGHT, Blocks.STRIPPED_DARK_OAK_LOG);
             case AXE -> new Theme(Blocks.SPRUCE_PLANKS, Blocks.STRIPPED_SPRUCE_WOOD, Blocks.DEEPSLATE_BRICKS, Blocks.SHROOMLIGHT, Blocks.SPRUCE_LOG);
-            case CART -> new Theme(Blocks.STONE_BRICKS, Blocks.POLISHED_ANDESITE, Blocks.IRON_BLOCK, Blocks.SHROOMLIGHT, Blocks.CHISELED_STONE_BRICKS);
+            case SWORDPVP, NETHPOT, MACEPVP, ELYPVP -> new Theme(Blocks.SMOOTH_STONE, Blocks.POLISHED_ANDESITE, Blocks.STONE_BRICKS, Blocks.SEA_LANTERN, Blocks.STONE_BRICKS);
+            case UHC -> new Theme(Blocks.OAK_PLANKS, Blocks.SPRUCE_PLANKS, Blocks.DARK_OAK_PLANKS, Blocks.OCHRE_FROGLIGHT, Blocks.OAK_LOG);
+            case CARTPVP, CART -> new Theme(Blocks.STONE_BRICKS, Blocks.POLISHED_ANDESITE, Blocks.IRON_BLOCK, Blocks.SHROOMLIGHT, Blocks.CHISELED_STONE_BRICKS);
             case CRYSTAL -> new Theme(Blocks.END_STONE_BRICKS, Blocks.END_STONE, Blocks.PURPUR_BLOCK, Blocks.PEARLESCENT_FROGLIGHT, Blocks.PURPUR_PILLAR);
             case ANCHOR -> new Theme(Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.POLISHED_BLACKSTONE, Blocks.GILDED_BLACKSTONE, Blocks.SHROOMLIGHT, Blocks.POLISHED_BASALT);
             case BOW -> new Theme(Blocks.MOSS_BLOCK, Blocks.GREEN_TERRACOTTA, Blocks.STRIPPED_OAK_LOG, Blocks.OCHRE_FROGLIGHT, Blocks.OAK_LOG);
@@ -53,7 +55,86 @@ final class Arenas {
         set(w, pos, state);
     }
 
+    /** name, floor, under, deep, wall */
+    record Flat(Block floor, Block under, Block deep, Block wall, int half) {}
+
+    static Flat flat(String map) {
+        return switch (map) {
+            case "meadow" -> new Flat(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.STONE, Blocks.OAK_LOG, 18);
+            case "desert" -> new Flat(Blocks.SAND, Blocks.SANDSTONE, Blocks.STONE, Blocks.CUT_SANDSTONE, 20);
+            case "quarry" -> new Flat(Blocks.STONE, Blocks.STONE, Blocks.DEEPSLATE, Blocks.COBBLESTONE, 16);
+            case "forest" -> new Flat(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.STONE, Blocks.SPRUCE_LOG, 24);
+            case "snowfield" -> new Flat(Blocks.SNOW_BLOCK, Blocks.DIRT, Blocks.STONE, Blocks.PACKED_ICE, 20);
+            case "bigfield" -> new Flat(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.STONE, Blocks.STONE_BRICKS, 34);
+            case "dirtflat" -> new Flat(Blocks.DIRT, Blocks.DIRT, Blocks.DEEPSLATE, Blocks.DEEPSLATE_BRICKS, 16);
+            default -> null;
+        };
+    }
+
+    static String pick(Practice.Mode m, String wanted, boolean random, String last) {
+        List<String> options = new ArrayList<>(List.of(Catalog.maps(m.id)));
+        if (options.contains(wanted)) return wanted;
+        if (!random) return options.contains("classic") ? "classic" : options.get(0);
+        if (options.size() > 1) options.remove(last);
+        return options.get(Practice.RNG.nextInt(options.size()));
+    }
+
+    static int halfSize(Practice.Mode m, String map) {
+        Flat f = flat(map);
+        return f == null ? platformRadius(m) : f.half;
+    }
+
+    /** A plain square arena like the ones on practice servers: ground, a wall, a few things to move around. */
+    private static void plain(ServerWorld w, Practice.Session s, Flat f) {
+        int h = f.half;
+        boolean crystal = s.mode == Practice.Mode.CRYSTAL || s.mode == Practice.Mode.ANCHOR;
+        for (int dx = -h; dx <= h; dx++) {
+            for (int dz = -h; dz <= h; dz++) {
+                BlockPos pos = s.center.add(dx, 0, dz);
+                put(w, s, pos, f.floor);
+                s.floor.add(pos.toImmutable());
+                for (int y = 1; y <= (crystal ? 8 : 3); y++) {
+                    shell(w, s, pos.getX(), pos.getY() - y, pos.getZ(), y <= (crystal ? 3 : 2) ? f.under : f.deep);
+                }
+                if (Math.abs(dx) == h || Math.abs(dz) == h) {
+                    s.floor.remove(pos);
+                    for (int y = 1; y <= 3; y++) shell(w, s, pos.getX(), pos.getY() + y, pos.getZ(), y == 3 && (dx + dz & 3) == 0 ? Blocks.SEA_LANTERN : f.wall);
+                    for (int y = 4; y <= 8; y++) shell(w, s, pos.getX(), pos.getY() + y, pos.getZ(), Blocks.BARRIER);
+                }
+            }
+        }
+        if (s.mode == Practice.Mode.CRYSTAL || s.mode == Practice.Mode.ANCHOR || !s.mode.duel()) return;
+        // cover off the centre line, mirrored so both sides get the same
+        int[][] spots = {{h / 2, h / 3}, {h * 2 / 3, -h / 2}, {h / 3, -h * 2 / 3}};
+        for (int i = 0; i < spots.length; i++) {
+            for (int side = -1; side <= 1; side += 2) {
+                BlockPos base = s.center.add(spots[i][0] * side, 0, spots[i][1] * side);
+                if (s.map.equals("forest")) {
+                    for (int y = 1; y <= 4; y++) put(w, s, base.up(y), Blocks.OAK_LOG);
+                    for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                        if (Math.abs(dx) + Math.abs(dz) < 4) put(w, s, base.add(dx, 5, dz), Blocks.OAK_PLANKS);
+                        if (Math.abs(dx) + Math.abs(dz) < 2) put(w, s, base.add(dx, 6, dz), Blocks.MOSS_BLOCK);
+                    }
+                } else if (s.map.equals("quarry") || s.map.equals("desert")) {
+                    int height = 2 + i;
+                    for (int y = 1; y <= height; y++) {
+                        put(w, s, base.up(y), f.wall);
+                        if (y < height) put(w, s, base.add(1, y, 0), f.wall);
+                        if (y < 2) put(w, s, base.add(0, y, 1), f.wall);
+                    }
+                } else if (i == 0) {
+                    for (int d = -1; d <= 1; d++) put(w, s, base.add(d, 1, 0), f.wall);
+                }
+            }
+        }
+    }
+
     static void build(ServerWorld w, Practice.Session s) {
+        Flat f = flat(s.map);
+        if (f != null) {
+            plain(w, s, f);
+            return;
+        }
         Theme t = theme(s.mode);
         lava(w, s, Practice.radius(s.mode));
         border(w, s, t, Practice.radius(s.mode));
