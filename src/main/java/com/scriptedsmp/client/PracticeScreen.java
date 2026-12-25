@@ -208,21 +208,24 @@ public final class PracticeScreen extends GradientScreen {
         }
 
         String[] maps = Catalog.maps(chosen.id());
-        g.drawCenteredTextWithShadow(textRenderer, "Map", W / 2, 88, 0xFFB9BCD6);
-        int mapCount = maps.length > 1 ? maps.length + 1 : 1;
-        for (int i = 0; i < mapCount; i++) {
-            String m = maps.length > 1 ? (i == 0 ? "random" : maps[i - 1]) : maps[0];
-            int row = i / 5, inRow = Math.min(5, mapCount - row * 5);
-            int x = (W - (inRow * 82 - 4)) / 2 + (i % 5) * 82, y = 99 + row * 21;
-            button(g, "map" + m, m, x, y, 78, 17, m.equals(map) || maps.length == 1, () -> map = m);
+        if (maps.length > 1) {
+            g.drawCenteredTextWithShadow(textRenderer, "Map", W / 2, 88, 0xFFB9BCD6);
+            for (int i = 0; i <= maps.length; i++) {
+                String m = i == 0 ? "random" : maps[i - 1];
+                int row = i / 5, inRow = Math.min(5, maps.length + 1 - row * 5);
+                int x = (W - (inRow * 82 - 4)) / 2 + (i % 5) * 82, y = 99 + row * 21;
+                button(g, "map" + m, m, x, y, 78, 17, m.equals(map), () -> map = m);
+            }
         }
 
-        g.drawCenteredTextWithShadow(textRenderer, "Difficulty", W / 2, 148, 0xFFB9BCD6);
         int levels = chosen.pvp() ? 4 : 3;
-        for (int i = 0; i < levels; i++) {
-            int level = i;
-            button(g, "diff" + i, Catalog.DIFFICULTIES[i], (W - (levels * 84 - 4)) / 2 + i * 84, 160, 80, 22,
-                Math.min(difficulty, levels - 1) == i, () -> difficulty = level);
+        if (Catalog.levels(chosen.id())) {
+            g.drawCenteredTextWithShadow(textRenderer, "Difficulty", W / 2, 148, 0xFFB9BCD6);
+            for (int i = 0; i < levels; i++) {
+                int level = i;
+                button(g, "diff" + i, Catalog.DIFFICULTIES[i], (W - (levels * 84 - 4)) / 2 + i * 84, 160, 80, 22,
+                    Math.min(difficulty, levels - 1) == i, () -> difficulty = level);
+            }
         }
 
         button(g, "start", "START", 130, 196, 160, 28, true, () -> send("practice|" + chosen.id() + "|" + variant + ":" + map

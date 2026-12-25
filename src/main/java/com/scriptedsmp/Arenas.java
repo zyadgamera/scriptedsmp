@@ -8,6 +8,7 @@ import net.minecraft.state.property.Properties;
 import net.minecraft.util.Identifier;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -139,6 +140,10 @@ final class Arenas {
         lava(w, s, Practice.radius(s.mode));
         border(w, s, t, Practice.radius(s.mode));
         lavaPillars(w, s, t);
+        if (s.mode == Practice.Mode.LUNGERACE) {
+            track(w, s, t);
+            return;
+        }
         if (s.mode.lunge()) return; // the lunge platforms are built as you go
         platform(w, s, t);
         rim(w, s, t);
@@ -281,6 +286,75 @@ final class Arenas {
             double a = Math.toRadians(deg);
             BlockPos p = mid.add(0, (int) Math.round(Math.sin(a) * 7), (int) Math.round(Math.cos(a) * 7));
             put(w, s, p, deg % 45 < 6 ? t.light() : t.trim());
+        }
+    }
+
+    /** the middle of the race track, one point per block, relative to the arena */
+    private static List<double[]> route(String variant) {
+        List<double[]> out = new ArrayList<>();
+        switch (variant) {
+            case "straight" -> { for (int z = -55; z <= 55; z++) out.add(new double[]{0, z}); }
+            case "snake" -> {
+                double[] last = null;
+                for (double z = -50; z <= 50; z += 0.25) {
+                    double[] at = {16 * Math.sin((z + 50) / 100 * Math.PI * 2), z};
+                    if (last == null || Math.hypot(at[0] - last[0], at[1] - last[1]) >= 1) out.add(last = at);
+                }
+            }
+            default -> { // out, around a U-turn, and back
+                for (int z = -40; z < 20; z++) out.add(new double[]{-14, z});
+                for (int i = 0; i < 44; i++) {
+                    double a = Math.PI * i / 44;
+                    out.add(new double[]{-14 * Math.cos(a), 20 + 14 * Math.sin(a)});
+                }
+                for (int z = 20; z >= -40; z--) out.add(new double[]{14, z});
+            }
+        }
+        return out;
+    }
+
+    private static void track(ServerWorld w, Practice.Session s, Theme t) {
+        List<double[]> route = route(s.variant);
+        java.util.Map<BlockPos, double[]> cells = new java.util.HashMap<>(); // -> distance from the middle, place along it
+        List<Vec3d> points = new ArrayList<>();
+        for (int i = 0; i < route.size(); i++) {
+            double[] at = route.get(i);
+            double x = s.center.getX() + 0.5 + at[0], z = s.center.getZ() + 0.5 + at[1];
+            points.add(new Vec3d(x, Practice.FLOOR + 1, z));
+            for (int dx = -5; dx <= 5; dx++) {
+                for (int dz = -5; dz <= 5; dz++) {
+                    BlockPos pos = BlockPos.ofFloored(x + dx, Practice.FLOOR, z + dz);
+                    double d = Math.hypot(pos.getX() + 0.5 - x, pos.getZ() + 0.5 - z);
+                    double[] old = cells.get(pos);
+                    if (d <= 4.5 && (old == null || d < old[0])) cells.put(pos, new double[]{d, i});
+                }
+            }
+        }
+        s.route = points;
+        cells.forEach((pos, info) -> {
+            double d = info[0];
+            int i = (int) info[1];
+            boolean odd = (pos.getX() + pos.getZ() & 1) == 0;
+            Block block = d > 3.5 ? t.trim() : i % 12 == 0 && d < 1.2 ? t.light() : odd ? t.floor() : t.alt();
+            if (i >= 2 && i < 4) block = Blocks.LIME_CONCRETE;
+            if (i >= route.size() - 4) block = ((pos.getX() + pos.getZ()) & 1) == 0 ? Blocks.BLACK_CONCRETE : Blocks.WHITE_CONCRETE;
+            put(w, s, pos, block);
+            put(w, s, pos.down(), t.alt());
+            s.floor.add(pos);
+        });
+        // arches over the start and the finish, and legs down to the lava
+        for (int i : new int[]{2, route.size() - 3}) {
+            Vec3d at = points.get(i), next = points.get(i - 1);
+            double sx = -(at.z - next.z), sz = at.x - next.x, len = Math.max(0.01, Math.hypot(sx, sz));
+            for (int off = -5; off <= 5; off++) {
+                BlockPos base = BlockPos.ofFloored(at.x + sx / len * off, Practice.FLOOR, at.z + sz / len * off);
+                if (Math.abs(off) == 5) for (int y = 0; y <= 6; y++) put(w, s, base.up(y), t.pillar());
+                put(w, s, base.up(7), i == 2 ? Blocks.LIME_CONCRETE : (off & 1) == 0 ? Blocks.BLACK_CONCRETE : Blocks.WHITE_CONCRETE);
+            }
+        }
+        for (int i = 6; i < route.size(); i += 16) {
+            BlockPos top = BlockPos.ofFloored(points.get(i).x, Practice.FLOOR - 2, points.get(i).z);
+            for (int y = top.getY(); y > Practice.LAVA; y--) put(w, s, top.withY(y), t.pillar());
         }
     }
 

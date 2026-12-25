@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.PlantBlock;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.command.argument.EntityArgumentType;
@@ -29,7 +30,6 @@ import net.minecraft.nbt.NbtSizeTracker;
 import net.minecraft.network.packet.s2c.play.SubtitleS2CPacket;
 import net.minecraft.network.packet.s2c.play.TitleFadeS2CPacket;
 import net.minecraft.network.packet.s2c.play.TitleS2CPacket;
-import net.minecraft.network.packet.s2c.play.WorldBorderInitializeS2CPacket;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryOps;
@@ -51,7 +51,6 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.Heightmap;
-import net.minecraft.world.border.WorldBorder;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -67,8 +66,9 @@ import java.util.TreeSet;
 import java.util.UUID;
 
 /**
- * Step Block: in a 30x30 patch of wild terrain, everything except blocks with the called letter
- * (or colour) vanishes for five seconds. Last one standing wins.
+ * Step Block: you're dropped in wild terrain and free to roam. A letter (or colour) is rolled, and then
+ * everything around every player that doesn't match vanishes for five seconds. Plants stay where they
+ * are, so they can be clutched on. Last one standing wins.
  *
  * The removed blocks are written to disk before they are touched, so a crash cannot leave holes.
  */
@@ -77,10 +77,13 @@ public final class StepBlock {
     static final int CALL_TICKS = 8 * 20;
     static final int GONE_TICKS = 5 * 20;
     static final int RANGE = 100_000;
+    static final int REACH = 28;          // how far around each player the ground vanishes
+    static final int DEPTH = 16;          // how far below the surface
+    static final int ROLL_TICKS = 70;
     private static final int FLAGS = Block.NOTIFY_LISTENERS | Block.FORCE_STATE;
     private static final Random RNG = new Random();
 
-    enum Phase { FINDING, PREP, CALL, GONE, OVER }
+    enum Phase { FINDING, PREP, ROLL, CALL, GONE, OVER }
 
     private record Removed(BlockState state, NbtCompound data) {}
 
@@ -95,6 +98,8 @@ public final class StepBlock {
         int round;
         int tries;
         int x0, z0, low;
+        final Map<Long, Integer> tops = new HashMap<>(); // column -> surface height before it vanished
+        Box area;
         String pick = "";
         ServerBossBar bar;
     }
@@ -114,6 +119,10 @@ public final class StepBlock {
         COLORS.put("yellow", new String[]{"yellow", "sand", "sandstone", "hay", "bamboo", "gold"});
         COLORS.put("blue", new String[]{"blue", "water", "lapis", "warped", "prismarine"});
     }
+
+    static void toggle(UUID id) { if (!LOBBY.remove(id)) LOBBY.add(id); }
+
+    static boolean inLobby(UUID id) { return LOBBY.contains(id); }
 
     public static boolean playing(UUID id) { return game != null && game.players.contains(id); }
 
@@ -173,10 +182,7 @@ public final class StepBlock {
         for (ServerPlayerEntity other : server.getPlayerManager().getPlayerList()) {
             data.append(other.getGameProfile().name()).append(':').append(LOBBY.contains(other.getUuid()) ? '1' : '0').append(',');
         }
-        if (!Net.open(p, data.toString())) {
-            p.sendMessage(Text.literal("Step Block: /smp stepblock add @a, then /smp stepblock start letter 60 (or color)")
-                .formatted(Formatting.GOLD), false);
-        }
+        if (!Net.open(p, data.toString())) ChestMenu.step(p, false, 60);
         return 1;
     }
 
@@ -269,12 +275,7 @@ public final class StepBlock {
         if (g.phase != Phase.OVER) {
             for (ServerPlayerEntity p : online(server, g.alive)) {
                 p.getHungerManager().setFoodLevel(20);
-                // wandered out (or teleported away)
-                if (p.getEntityWorld() != w || p.getX() < g.x0 - 1 || p.getX() > g.x0 + SIZE + 1
-                    || p.getZ() < g.z0 - 1 || p.getZ() > g.z0 + SIZE + 1) {
-                    if (g.phase == Phase.PREP) land(w, g, p);
-                    else eliminate(p);
-                }
+                if (p.getEntityWorld() != w) land(w, g, p); // no hiding in the nether
             }
             if (g.alive.size() == 0 || g.players.size() > 1 && g.alive.size() == 1) {
                 restore(w, g);
@@ -287,6 +288,12 @@ public final class StepBlock {
                 int seconds = (g.ticks + 19) / 20;
                 g.bar.setName(Text.literal("Round " + (g.round + 1) + " in " + seconds + "s  -  " + g.alive.size() + " left"));
                 g.bar.setPercent(Math.max(0, Math.min(1, g.ticks / (g.cooldown * 20f))));
+                if (g.ticks <= 0) roll(server, w, g);
+            }
+            case ROLL -> {
+                g.bar.setPercent(Math.max(0, g.ticks / (float) ROLL_TICKS));
+                int every = g.ticks > 40 ? 2 : g.ticks > 20 ? 4 : 7;
+                if (g.ticks > 0 && g.ticks % every == 0) spin(server, g);
                 if (g.ticks <= 0) call(server, w, g);
             }
             case CALL -> {
@@ -294,7 +301,13 @@ public final class StepBlock {
                 if (g.ticks > 0 && g.ticks % 20 == 0) {
                     int seconds = g.ticks / 20;
                     for (ServerPlayerEntity p : online(server, g.players)) {
-                        sound(p, SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(), seconds <= 3 ? 1.6f : 1.0f);
+                        sound(p, SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(), 2.0f - seconds * 0.12f);
+                        sound(p, SoundEvents.BLOCK_NOTE_BLOCK_BASEDRUM.value(), 1.0f);
+                        if (seconds <= 3) {
+                            sound(p, SoundEvents.ENTITY_WARDEN_HEARTBEAT, 1.2f);
+                            sound(p, SoundEvents.BLOCK_BELL_USE, 1.6f - seconds * 0.2f);
+                            title(p, "" + seconds, rule(g), seconds == 1 ? Formatting.RED : Formatting.YELLOW);
+                        }
                         bar(p, seconds + "...  " + rule(g), seconds <= 3 ? Formatting.RED : Formatting.YELLOW);
                     }
                 }
@@ -361,12 +374,6 @@ public final class StepBlock {
                 g.low = Math.min(g.low, w.getTopY(Heightmap.Type.OCEAN_FLOOR, x + dx, z + dz));
             }
         }
-        for (int cx = x >> 4; cx <= (x + SIZE - 1) >> 4; cx++) {
-            for (int cz = z >> 4; cz <= (z + SIZE - 1) >> 4; cz++) w.setChunkForced(cx, cz, true);
-        }
-        WorldBorder border = new WorldBorder();
-        border.setCenter(x + SIZE / 2.0, z + SIZE / 2.0);
-        border.setSize(SIZE);
         Map<UUID, NbtCompound> homes = readHomes();
         for (ServerPlayerEntity p : online(server, g.players)) {
             if (Practice.SESSIONS.containsKey(p.getUuid())) Practice.end(p);
@@ -379,7 +386,6 @@ public final class StepBlock {
             p.setHealth(p.getMaxHealth());
             land(w, g, p);
             p.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 100, 4, false, false, false));
-            p.networkHandler.sendPacket(new WorldBorderInitializeS2CPacket(border));
             title(p, "Step Block", "Get your blocks ready!", Formatting.LIGHT_PURPLE);
             sound(p, SoundEvents.BLOCK_BEACON_ACTIVATE, 1.0f);
         }
@@ -404,12 +410,15 @@ public final class StepBlock {
     private static String choose(MinecraftServer server, ServerWorld w, Game g) {
         Set<String> options = new TreeSet<>();
         Set<Block> around = new java.util.HashSet<>();
-        for (int dx = 0; dx < SIZE; dx++) {
-            for (int dz = 0; dz < SIZE; dz++) {
-                int top = w.getTopY(Heightmap.Type.WORLD_SURFACE, g.x0 + dx, g.z0 + dz);
-                for (int y = top - 1; y > top - 8; y--) {
-                    BlockState state = w.getBlockState(new BlockPos(g.x0 + dx, y, g.z0 + dz));
-                    if (!state.isAir() && state.getFluidState().isEmpty()) around.add(state.getBlock());
+        for (ServerPlayerEntity p : online(server, g.alive)) {
+            for (int dx = -REACH; dx <= REACH; dx += 2) {
+                for (int dz = -REACH; dz <= REACH; dz += 2) {
+                    int x = p.getBlockX() + dx, z = p.getBlockZ() + dz;
+                    int top = w.getTopY(Heightmap.Type.WORLD_SURFACE, x, z);
+                    for (int y = top - 1; y > top - 8; y--) {
+                        BlockState state = w.getBlockState(new BlockPos(x, y, z));
+                        if (!state.isAir() && state.getFluidState().isEmpty()) around.add(state.getBlock());
+                    }
                 }
             }
         }
@@ -434,16 +443,54 @@ public final class StepBlock {
         return new ArrayList<>(options).get(RNG.nextInt(options.size()));
     }
 
-    private static void call(MinecraftServer server, ServerWorld w, Game g) {
+    private static void roll(MinecraftServer server, ServerWorld w, Game g) {
         g.round++;
         g.pick = choose(server, w, g);
+        g.phase = Phase.ROLL;
+        g.ticks = ROLL_TICKS;
+        g.bar.setName(Text.literal("Rolling..."));
+        for (ServerPlayerEntity p : online(server, g.players)) sound(p, SoundEvents.BLOCK_BEACON_ACTIVATE, 1.6f);
+    }
+
+    /** one frame of the slot machine */
+    private static void spin(MinecraftServer server, Game g) {
+        List<String> all = new ArrayList<>();
+        if (g.color) all.addAll(COLORS.keySet());
+        else for (char c = 'a'; c <= 'z'; c++) all.add("" + c);
+        int i = RNG.nextInt(all.size());
+        String before = all.get((i + all.size() - 1) % all.size()).toUpperCase(), now = all.get(i).toUpperCase(),
+            after = all.get((i + 1) % all.size()).toUpperCase();
+        Formatting shine = g.color ? tint(all.get(i))
+            : new Formatting[]{Formatting.GOLD, Formatting.AQUA, Formatting.LIGHT_PURPLE, Formatting.GREEN}[g.ticks / 2 % 4];
+        for (ServerPlayerEntity p : online(server, g.players)) {
+            flash(p, ">  " + now + "  <", before + "   " + after, shine);
+            sound(p, SoundEvents.BLOCK_NOTE_BLOCK_BIT.value(), 0.7f + (ROLL_TICKS - g.ticks) / 60f);
+        }
+    }
+
+    private static Formatting tint(String color) {
+        return switch (color) {
+            case "black" -> Formatting.DARK_GRAY;
+            case "white" -> Formatting.WHITE;
+            case "green" -> Formatting.GREEN;
+            case "gray" -> Formatting.GRAY;
+            case "red" -> Formatting.RED;
+            case "yellow" -> Formatting.YELLOW;
+            case "blue" -> Formatting.BLUE;
+            default -> Formatting.GOLD;
+        };
+    }
+
+    private static void call(MinecraftServer server, ServerWorld w, Game g) {
         g.phase = Phase.CALL;
         g.ticks = CALL_TICKS;
         g.bar.setName(Text.literal(rule(g)));
         String big = g.color ? g.pick.toUpperCase() + "!" : "Letter " + g.pick.toUpperCase();
         for (ServerPlayerEntity p : online(server, g.players)) {
-            title(p, big, rule(g), Formatting.GOLD);
-            sound(p, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f);
+            title(p, big, rule(g), g.color ? tint(g.pick) : Formatting.GOLD);
+            sound(p, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.4f);
+            sound(p, SoundEvents.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, 1.0f);
+            sound(p, SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, 2.0f);
         }
     }
 
@@ -451,18 +498,30 @@ public final class StepBlock {
         g.phase = Phase.GONE;
         g.ticks = GONE_TICKS;
         g.removed.clear();
+        g.tops.clear();
+        g.area = null;
         BlockPos.Mutable pos = new BlockPos.Mutable();
-        for (int dx = 0; dx < SIZE; dx++) {
-            for (int dz = 0; dz < SIZE; dz++) {
-                int x = g.x0 + dx, z = g.z0 + dz;
-                int top = w.getTopY(Heightmap.Type.WORLD_SURFACE, x, z) + 1;
-                for (int y = Math.max(w.getBottomY(), g.low - 24); y <= top; y++) {
-                    pos.set(x, y, z);
-                    BlockState state = w.getBlockState(pos);
-                    if (state.isAir() || matches(g, state)) continue;
-                    BlockEntity entity = w.getBlockEntity(pos);
-                    NbtCompound data = entity == null ? null : entity.createNbtWithIdentifyingData(w.getRegistryManager());
-                    g.removed.put(pos.toImmutable(), new Removed(state, data));
+        for (ServerPlayerEntity p : online(server, g.alive)) {
+            int px = p.getBlockX(), pz = p.getBlockZ();
+            Box around = new Box(px - REACH, w.getBottomY(), pz - REACH, px + REACH + 1, w.getTopYInclusive(), pz + REACH + 1);
+            g.area = g.area == null ? around : g.area.union(around);
+            for (int x = px - REACH; x <= px + REACH; x++) {
+                for (int z = pz - REACH; z <= pz + REACH; z++) {
+                    long column = BlockPos.asLong(x, 0, z);
+                    if (g.tops.containsKey(column)) continue;
+                    int ground = w.getTopY(Heightmap.Type.OCEAN_FLOOR, x, z);
+                    int top = w.getTopY(Heightmap.Type.WORLD_SURFACE, x, z) + 1;
+                    g.tops.put(column, Math.min(ground, p.getBlockY()));
+                    int bottom = Math.max(w.getBottomY(), Math.max(Math.min(ground, p.getBlockY()) - DEPTH, top - 70));
+                    for (int y = bottom; y <= top; y++) {
+                        pos.set(x, y, z);
+                        BlockState state = w.getBlockState(pos);
+                        // plants stay floating so people can clutch on them
+                        if (state.isAir() || state.getBlock() instanceof PlantBlock || matches(g, state)) continue;
+                        BlockEntity entity = w.getBlockEntity(pos);
+                        NbtCompound data = entity == null ? null : entity.createNbtWithIdentifyingData(w.getRegistryManager());
+                        g.removed.put(pos.toImmutable(), new Removed(state, data));
+                    }
                 }
             }
         }
@@ -473,7 +532,8 @@ public final class StepBlock {
             w.setBlockState(at, Blocks.AIR.getDefaultState(), FLAGS);
         }
         for (ServerPlayerEntity p : online(server, g.players)) {
-            title(p, "", rule(g), Formatting.RED);
+            title(p, "GONE!", rule(g), Formatting.RED);
+            sound(p, SoundEvents.ENTITY_WARDEN_SONIC_BOOM, 0.9f);
             sound(p, SoundEvents.ENTITY_ENDER_DRAGON_GROWL, 1.4f);
         }
     }
@@ -484,7 +544,8 @@ public final class StepBlock {
             BlockPos below = BlockPos.ofFloored(p.getX(), p.getY() - 0.2, p.getZ());
             BlockState under = w.getBlockState(below);
             boolean safe = !under.isAir() && matches(g, under);
-            if (p.getY() < g.low - 6 && !safe) eliminate(p);
+            Integer top = g.tops.get(BlockPos.asLong(p.getBlockX(), 0, p.getBlockZ()));
+            if (top != null && p.getY() < top - 6 && !safe) eliminate(p);
         }
         restore(w, g);
         for (ServerPlayerEntity p : online(server, g.alive)) {
@@ -494,6 +555,8 @@ public final class StepBlock {
             if (y != p.getY()) p.teleport(w, p.getX(), y, p.getZ(), Set.of(), p.getYaw(), p.getPitch(), true);
             p.fallDistance = 0;
             sound(p, SoundEvents.ENTITY_PLAYER_LEVELUP, 1.2f);
+            sound(p, SoundEvents.BLOCK_END_PORTAL_SPAWN, 1.8f);
+            title(p, "Safe!", "Next round soon", Formatting.GREEN);
         }
         g.phase = Phase.PREP;
         g.ticks = g.cooldown * 20;
@@ -516,7 +579,8 @@ public final class StepBlock {
     }
 
     private static void clearDrops(ServerWorld w, Game g) {
-        Box box = new Box(g.x0, g.low - 30, g.z0, g.x0 + SIZE, g.low + 200, g.z0 + SIZE);
+        if (g.area == null) return;
+        Box box = g.area;
         // only the loose bits left by plants and the like that lost their support
         for (ItemEntity item : w.getEntitiesByClass(ItemEntity.class, box, e -> e.getItemAge() < 100 && e.getOwner() == null)) item.discard();
     }
@@ -531,7 +595,7 @@ public final class StepBlock {
         p.fallDistance = 0;
         p.setVelocity(Vec3d.ZERO);
         ServerWorld w = server.getOverworld();
-        p.teleport(w, g.x0 + SIZE / 2.0, g.low + 25, g.z0 + SIZE / 2.0, Set.of(), 0, 60, true);
+        p.teleport(w, p.getX(), Math.min(w.getTopYInclusive(), Math.max(p.getY(), 70) + 20), p.getZ(), Set.of(), p.getYaw(), 60, true);
         for (ServerPlayerEntity other : online(server, g.players)) {
             other.sendMessage(Text.literal(p.getGameProfile().name() + " is out! " + g.alive.size() + " left").formatted(Formatting.RED), false);
             sound(other, SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, 1.6f);
@@ -562,13 +626,7 @@ public final class StepBlock {
         ServerWorld w = server.getOverworld();
         restore(w, g);
         g.bar.clearPlayers();
-        if (g.phase != Phase.FINDING) {
-            for (int cx = g.x0 >> 4; cx <= (g.x0 + SIZE - 1) >> 4; cx++) {
-                for (int cz = g.z0 >> 4; cz <= (g.z0 + SIZE - 1) >> 4; cz++) w.setChunkForced(cx, cz, false);
-            }
-        }
         for (ServerPlayerEntity p : online(server, g.players)) {
-            p.networkHandler.sendPacket(new WorldBorderInitializeS2CPacket(w.getWorldBorder()));
             sendHome(p);
         }
     }
@@ -703,6 +761,12 @@ public final class StepBlock {
     private static void title(ServerPlayerEntity p, String big, String small, Formatting color) {
         p.networkHandler.sendPacket(new TitleFadeS2CPacket(5, 60, 10));
         p.networkHandler.sendPacket(new SubtitleS2CPacket(Text.literal(small).formatted(Formatting.WHITE)));
+        p.networkHandler.sendPacket(new TitleS2CPacket(Text.literal(big).formatted(color, Formatting.BOLD)));
+    }
+
+    private static void flash(ServerPlayerEntity p, String big, String small, Formatting color) {
+        p.networkHandler.sendPacket(new TitleFadeS2CPacket(0, 15, 0));
+        p.networkHandler.sendPacket(new SubtitleS2CPacket(Text.literal(small).formatted(Formatting.DARK_GRAY)));
         p.networkHandler.sendPacket(new TitleS2CPacket(Text.literal(big).formatted(color, Formatting.BOLD)));
     }
 

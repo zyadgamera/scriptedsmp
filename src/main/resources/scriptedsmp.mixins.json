@@ -8,9 +8,13 @@
     "LivingEntityMixin",
     "AdvancementMixin",
     "ExplosionMixin",
-    "SwapHandsMixin"
+    "SwapHandsMixin",
+    "SwingInvoker"
   ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "client": [
+    "MannequinSwingMixin"
+  ]
 }

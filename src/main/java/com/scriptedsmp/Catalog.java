@@ -25,15 +25,17 @@ public final class Catalog {
         e("sword", "Sword Combo", "netherite_sword", "Keep the combo going. No spam.", "netherite", "Netherite", "diamond", "Diamond"),
         e("stunslam", "Stun Slam", "mace", "Hit to get launched, axe, then mace.", "wind", "Wind charge", "firework", "Firework"),
         e("stunweb", "Stun Web", "cobweb", "Axe the shield, then web the bot."),
-        e("divebomb", "Dive Bomb", "elytra", "Swap to the chestplate, then mace it.", "sky", "Start in sky", "ground", "Firework takeoff"),
+        e("divebomb", "Dive Bomb", "elytra", "Swap to the chestplate, then mace it.", "sky", "Start in sky", "ground", "Firework takeoff", "wind", "Wind charge takeoff"),
         e("lungemace", "Lunge Mace", "netherite_spear", "Hit it, then lunge after it and mace it."),
-        e("lungerace", "Lunge Race", "feather", "Chase the bot as fast as you can.", "10", "10 hits", "5", "5 hits", "20", "20 hits"),
+        e("lungerace", "Lunge Race", "feather", "Lunge down the track to the finish line.", "uturn", "U-turn", "straight", "Straight", "snake", "Snake"),
         e("cart", "Cart", "tnt_minecart", "Rail, TNT cart, light it up.", "bow", "Flame bow", "crossbow", "Crossbow"),
         e("crystal", "Crystal", "end_crystal", "Obsidian, crystal, hit it.", "speed", "Speed test", "combo", "Combo"),
         e("anchor", "Anchor", "respawn_anchor", "Anchor speed test, timed in seconds."),
         e("bow", "Aim", "bow", "Land 10 shots. The bot moves each time.", "bow", "Bow", "crossbow", "Crossbow"),
         e("mlg", "MLG", "water_bucket", "Catch your fall.", "water", "Water", "cobweb", "Cobweb", "ladder", "Ladder",
-            "vines", "Vines", "slime", "Slime", "hay", "Hay bale", "snow", "Powder snow", "boat", "Boat", "wind", "Wind charge", "random", "Random"),
+            "vines", "Vines", "slime", "Slime", "hay", "Hay bale", "snow", "Powder snow", "boat", "Boat", "wind", "Wind charge",
+            "pearl", "Ender pearl", "scaffold", "Scaffolding", "bed", "Bed", "honey", "Honey block", "minecart", "Minecart",
+            "elytra", "Elytra", "random", "Random"),
     };
 
     /** kits for friend duels: id, name */
@@ -53,6 +55,9 @@ public final class Catalog {
             default -> ALL_MAPS;
         };
     }
+
+    /** drills where easy / normal / hard means something */
+    public static boolean levels(String mode) { return !mode.equals("mlg") && !mode.equals("lungerace"); }
 
     public static Entry entry(String id) {
         for (Entry entry : MODES) if (entry.id().equals(id)) return entry;
