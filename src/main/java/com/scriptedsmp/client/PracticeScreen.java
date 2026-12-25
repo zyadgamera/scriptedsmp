@@ -34,7 +34,6 @@ public final class PracticeScreen extends GradientScreen {
     };
 
     private static int difficulty = 1;
-    private static Page last = Page.HOME;
     private final boolean[] on = new boolean[SETTINGS.length];
     private final List<String> friends = new ArrayList<>();
     private Page page;
@@ -45,7 +44,7 @@ public final class PracticeScreen extends GradientScreen {
         super("Practice");
         for (int i = 0; i < on.length; i++) on[i] = i < bits.length() && bits.charAt(i) == '1';
         for (String name : names.split(",")) if (!name.isEmpty()) friends.add(name);
-        page = last;
+        page = Page.HOME;
     }
 
     private static ItemStack icon(String id) {
@@ -54,7 +53,6 @@ public final class PracticeScreen extends GradientScreen {
 
     private void go(Page next) {
         page = next;
-        if (next != Page.OPTIONS) last = next;
         newPage();
     }
 
@@ -126,11 +124,13 @@ public final class PracticeScreen extends GradientScreen {
                 int a = x0 + jag[i][r % jag[i].length], b = x1 + jag[i + 1][r % jag[i + 1].length];
                 int h = Math.min(row, height - y);
                 g.drawTexture(RenderPipelines.GUI_TEXTURED, art, a, y, a - artX, y - rise - artY, b - a, h, artW, artH);
+                float dim = 0.34f * (1 - hover[i]);
+                float low = Math.max(0, (y - height * 0.55f) / (height * 0.45f));
+                int shade = (int) ((1 - (1 - dim) * (1 - 0.9f * Math.min(1, low))) * 255);
+                if (shade > 0) g.fill(a, y, b, y + h, shade << 24);
                 if (i > 0) g.fill(a, y, a + 1, y + h, 0xFF000000);
             }
             float v = hover[i];
-            g.fill(x0 + 3, rise, x1 - 3, height, (int) (0x58 * (1 - v)) << 24);
-            g.fillGradient(x0 + 3, height * 11 / 20 + rise, x1 - 3, height, 0x00000000, 0xE6000000);
 
             int left = x0 + 7, room = x1 - x0 - 12;
             String name = section[1];
@@ -143,8 +143,13 @@ public final class PracticeScreen extends GradientScreen {
             g.getMatrices().popMatrix();
             int line = Math.round(Math.min(18, room) + (room - Math.min(18, room)) * v);
             g.fill(left, baseY + 2, left + line, baseY + 4, ACCENT[i]);
-            String small = textRenderer.trimToWidth(v > 0.6f && i < 2 ? "Click to open" : section[2], room);
-            g.drawTextWithShadow(textRenderer, small, left, baseY + 9, mix(0xFF9A9CB0, 0xFFFFFFFF, v));
+            String small = section[2];
+            float fit = Math.min(1, room / (float) textRenderer.getWidth(small));
+            g.getMatrices().pushMatrix();
+            g.getMatrices().translate(left, baseY + 9);
+            g.getMatrices().scale(fit, fit);
+            g.drawTextWithShadow(textRenderer, small, 0, 0, mix(0xFF9A9CB0, 0xFFFFFFFF, v));
+            g.getMatrices().popMatrix();
 
             int index = i;
             zone(x0, 0, x1 - x0, height, () -> pickSection(index));
