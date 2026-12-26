@@ -98,7 +98,7 @@ public final class Practice {
         SMP("smp"), AXE("axe"), SWORDPVP("swordpvp"), NETHPOT("nethpot"), UHC("uhc"), CARTPVP("cartpvp"),
         MACEPVP("macepvp"), ELYPVP("elypvp"), SWORD("sword"), STUNSLAM("stunslam"), STUNWEB("stunweb"), DIVEBOMB("divebomb"),
         LUNGEMACE("lungemace"), LUNGERACE("lungerace"), CART("cart"), CRYSTAL("crystal"), ANCHOR("anchor"),
-        BOW("bow"), MLG("mlg");
+        BOW("bow"), MLG("mlg"), TOTEM("totem"), PEARL("pearl"), RUSH("rush");
 
         final String id, help;
         Mode(String id) { this.id = id; this.help = Catalog.entry(id) == null ? "" : Catalog.entry(id).help(); }
@@ -111,7 +111,9 @@ public final class Practice {
         boolean flat() { return duel() || friendOnly() || this == SWORD; }
         /** modes where you set up an explosion against the clock */
         boolean boom() { return this == CART || this == CRYSTAL || this == ANCHOR; }
-        boolean hasBot() { return this != LUNGERACE && this != MLG; }
+        boolean hasBot() { return this != LUNGERACE && this != MLG && this != TOTEM && this != PEARL; }
+        /** how long a timed round lasts, in ticks; 0 = no limit */
+        int limit() { return this == TOTEM || this == PEARL ? 1200 : this == RUSH ? 600 : 0; }
         /** best = lowest number */
         boolean timed() { return boom() || this == LUNGERACE || this == BOW; }
     }
@@ -178,6 +180,8 @@ public final class Practice {
         int launchIn;                      // ticks until the pending launch
         List<Vec3d> route = List.of();     // lunge race: the track, one point per block
         int progress, checkpoint;
+        int clock, popAt, popped;           // timed rounds
+        BlockPos mark;                     // pearl target
     }
 
     static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
@@ -399,7 +403,7 @@ public final class Practice {
             p.sendMessage(Text.literal("Practice failed to start: " + t).formatted(Formatting.RED), false);
             return 0;
         }
-        p.sendMessage(Text.literal(entry.title() + " (" + Catalog.DIFFICULTIES[diff].toLowerCase() + ", " + s.map + " map). " + entry.help() + "  F resets.  ")
+        p.sendMessage(Text.literal(entry.title() + "  -  F resets  ")
             .formatted(Formatting.AQUA).append(button("Menu", "/smp practice", Formatting.LIGHT_PURPLE))
             .append(Text.literal(" ")).append(button("Stop", "/smp practice stop", Formatting.RED)), false);
         return 1;
@@ -505,6 +509,9 @@ public final class Practice {
         if (m.boom()) return String.format("%.2fs", v / 20.0);
         if (m == Mode.LUNGERACE || m == Mode.BOW) return String.format("%.1fs", v / 20.0);
         if (m == Mode.SWORD) return v + " hit combo";
+        if (m == Mode.TOTEM) return v + " swaps";
+        if (m == Mode.PEARL) return v + " targets";
+        if (m == Mode.RUSH) return v + " hits";
         if (m.duel()) return v + " round win streak";
         return "streak of " + v;
     }
@@ -938,6 +945,14 @@ public final class Practice {
                     hop(w, s, false);
                 }
             }
+            case RUSH -> {
+                // only charged swings count, same as the combo drill
+                if (amount < 9 || s.groundTicks > 0 && s.age - s.groundTicks < 10) return true;
+                s.groundTicks = s.age;
+                s.running = true;
+                s.hits++;
+                sound(p, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f);
+            }
             default -> { }
         }
         return true;
@@ -1092,6 +1107,10 @@ public final class Practice {
         s.cartWait = 0;
         s.brain.reset(s);
         s.again = 0;
+        s.clock = s.mode.limit();
+        s.popAt = s.popped = 0;
+        s.mark = null;
+        if (s.clock > 0) s.hits = 0;
         for (BlockPos pos : s.placed) {
             if (!s.built.containsKey(pos)) set(w, pos, Blocks.AIR.getDefaultState());
         }
@@ -1144,7 +1163,7 @@ public final class Practice {
         }
 
         boolean move = s.age == 0 || fell || arranging || s.mode.lunge() || s.mode.boom()
-            || s.mode == Mode.DIVEBOMB || s.mode == Mode.MLG || s.mode.duel();
+            || s.mode == Mode.DIVEBOMB || s.mode == Mode.MLG || s.mode.duel() || s.mode.limit() > 0;
         float pitch = 5;
         if (!arranging && s.mode == Mode.DIVEBOMB && s.variant.equals("sky")) {
             py = FLOOR + 36;
@@ -1276,7 +1295,9 @@ public final class Practice {
             }
             case LUNGEMACE -> { k.put(0, spear); k.put(1, mace); if (s.hard) k.put(2, axe); }
             case LUNGERACE -> k.put(0, spear);
-            case SWORD -> k.put(0, sword);
+            case SWORD, RUSH -> k.put(0, sword);
+            case TOTEM -> { for (int slot = 0; slot < 27; slot++) k.put(slot, gear(w, "totem_of_undying", 1)); k.put(40, totem); }
+            case PEARL -> k.put(0, gear(w, "ender_pearl", 16));
             case CART -> {
                 k.put(0, gear(w, "rail", 64));
                 k.put(1, gear(w, "tnt_minecart", 1));
@@ -1343,6 +1364,12 @@ public final class Practice {
                 || stack.isOf(Items.GLOWSTONE) || stack.isOf(Items.FIREWORK_ROCKET)) {
                 if (stack.getCount() < 64) stack.setCount(64);
             }
+        }
+        if (s.mode == Mode.PEARL) {
+            for (int i = 0; i < inv.size(); i++) if (inv.getStack(i).isOf(Items.ENDER_PEARL)) inv.getStack(i).setCount(16);
+        }
+        if (s.mode == Mode.TOTEM) {
+            for (int i = 0; i < 9; i++) if (inv.getStack(i).isEmpty()) inv.setStack(i, new ItemStack(Items.TOTEM_OF_UNDYING));
         }
         // one cart at a time: the next one arrives a second after you use it
         if (s.mode == Mode.CART) {
@@ -1496,6 +1523,7 @@ public final class Practice {
             if (counts && s.groundTicks > 4) miss(p, s, "Missed");
         }
         if (s.mode == Mode.LUNGERACE) race(p, s);
+        if (s.mode.limit() > 0) { timedRound(p, w, s); return; }
         if (s.mode == Mode.LUNGEMACE && s.running) {
             s.groundTicks = p.isOnGround() ? s.groundTicks + 1 : 0;
             if (s.groundTicks > 30) miss(p, s, "Too slow");
@@ -1535,6 +1563,54 @@ public final class Practice {
                     bar(p, String.format("%.2fs", ticks / 20.0), Formatting.YELLOW);
                 }
             }
+        }
+    }
+
+    /** totem swaps, pearl targets and hit rush: as many as you can before the time is up */
+    static void timedRound(ServerPlayerEntity p, ServerWorld w, Session s) {
+        if (s.mode == Mode.RUSH && !s.running) return; // the clock starts with your first hit
+        if (s.mode == Mode.TOTEM) {
+            boolean holding = p.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING);
+            if (s.popped > 0 && holding) {
+                s.hits++;
+                bar(p, String.format("Back in %.2fs   %d swaps", (s.age - s.popped) / 20.0, s.hits), Formatting.GREEN);
+                sound(p, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.2f);
+                s.popped = 0;
+            } else if (s.popped == 0 && holding) {
+                if (s.popAt == 0) s.popAt = s.age + 20 + RNG.nextInt(30);
+                else if (s.age >= s.popAt) {
+                    p.getInventory().setStack(40, ItemStack.EMPTY);
+                    w.sendEntityStatus(p, (byte) 35); // the totem pop
+                    s.popped = s.age;
+                    s.popAt = 0;
+                }
+            }
+        }
+        if (s.mode == Mode.PEARL) {
+            if (s.mark != null && p.isOnGround() && Math.hypot(p.getX() - s.mark.getX() - 0.5, p.getZ() - s.mark.getZ() - 0.5) < 1.8) {
+                set(w, s.mark, s.built.get(s.mark));
+                s.mark = null;
+                s.hits++;
+                sound(p, SoundEvents.ENTITY_PLAYER_LEVELUP, 1.5f);
+            }
+            for (int tries = 0; s.mark == null && tries < 40; tries++) {
+                BlockPos pos = s.center.add(RNG.nextInt(23) - 11, 0, RNG.nextInt(23) - 11);
+                if (s.floor.contains(pos) && s.built.containsKey(pos) && pos.getSquaredDistance(p.getBlockPos()) > 36) {
+                    s.mark = pos;
+                    set(w, pos, Blocks.GOLD_BLOCK.getDefaultState());
+                }
+            }
+            if (s.mark != null && s.age % 4 == 0) {
+                w.spawnParticles(ParticleTypes.END_ROD, s.mark.getX() + 0.5, FLOOR + 2.5, s.mark.getZ() + 0.5, 4, 0.1, 1.0, 0.1, 0.01);
+            }
+        }
+        if (--s.clock <= 0) {
+            s.running = false;
+            record(p, s, s.hits);
+            sound(p, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.2f);
+            finish(p, s, "Time! " + describe(s.mode, s.hits));
+        } else if (s.popped == 0 || s.clock % 20 == 0) {
+            if (s.clock % 10 == 0) bar(p, (s.clock + 19) / 20 + "s left   " + describe(s.mode, s.hits), Formatting.YELLOW);
         }
     }
 
@@ -1598,7 +1674,7 @@ public final class Practice {
         if (bot == null) return;
         if (s.mode.duel()) {
             s.brain.tick(w, s);
-        } else if (s.mode == Mode.SWORD) {
+        } else if (s.mode == Mode.SWORD || s.mode == Mode.RUSH) {
             // real knockback; only brought back if it is knocked off or too far away
             Vec3d at = new Vec3d(bot.getX(), bot.getY(), bot.getZ());
             if (at.y < FLOOR - 2 || at.squaredDistanceTo(s.anchor) > 19 * 19) placeBot(s);

@@ -36,6 +36,9 @@ public final class Catalog {
             "vines", "Vines", "slime", "Slime", "hay", "Hay bale", "snow", "Powder snow", "boat", "Boat", "wind", "Wind charge",
             "pearl", "Ender pearl", "scaffold", "Scaffolding", "bed", "Bed", "honey", "Honey block", "minecart", "Minecart",
             "elytra", "Elytra", "random", "Random"),
+        e("totem", "Totem Swap", "totem_of_undying", "60s: your totem pops, put a new one in your offhand."),
+        e("pearl", "Pearl Aim", "ender_pearl", "60s: pearl onto as many gold blocks as you can."),
+        e("rush", "Hit Rush", "iron_sword", "30s: land as many charged hits as you can."),
     };
 
     /** kits for friend duels: id, name */
@@ -49,15 +52,15 @@ public final class Catalog {
     /** which maps make sense for which mode */
     public static String[] maps(String mode) {
         return switch (mode) {
-            case "lungemace", "lungerace", "divebomb", "mlg" -> new String[]{"classic"};
+            case "lungemace", "lungerace", "divebomb", "mlg", "totem", "pearl" -> new String[]{"classic"};
             case "crystal", "anchor" -> new String[]{"dirtflat", "classic"};
-            case "stunslam", "stunweb", "bow", "sword" -> new String[]{"classic", "meadow", "desert", "quarry", "snowfield"};
+            case "stunslam", "stunweb", "bow", "sword", "rush" -> new String[]{"classic", "meadow", "desert", "quarry", "snowfield"};
             default -> ALL_MAPS;
         };
     }
 
     /** drills where easy / normal / hard means something */
-    public static boolean levels(String mode) { return !mode.equals("mlg") && !mode.equals("lungerace"); }
+    public static boolean levels(String mode) { return !java.util.List.of("mlg", "lungerace", "totem", "pearl", "rush").contains(mode); }
 
     public static Entry entry(String id) {
         for (Entry entry : MODES) if (entry.id().equals(id)) return entry;

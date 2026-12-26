@@ -12,18 +12,17 @@ import java.util.List;
 
 /** Home (four tall cards), then a section, then a mode's options. */
 public final class PracticeScreen extends GradientScreen {
-    private enum Page { HOME, MODES, PVP, OPTIONS, FRIEND, SETTINGS, UTILITIES }
+    private enum Page { HOME, MODES, PVP, OPTIONS, FRIEND, SETTINGS }
 
     /** texture, name, small line */
     private static final String[][] SECTIONS = {
-        {"gamemodes", "Gamemodes", "11 drills"},
+        {"gamemodes", "Gamemodes", "14 drills"},
         {"pvp", "PvP", "Bot 1v1s"},
         {"friends", "Friends", "Duel someone"},
         {"stepblock", "Step Block", "Party game"},
-        {"utilities", "Utilities", "Records"},
         {"settings", "Settings", "Your rules"},
     };
-    private static final int[] ACCENT = {0xFF9FD65C, 0xFFE8735A, 0xFF5CD6C0, 0xFFF2B455, 0xFFB79CFF, 0xFF8FB8FF};
+    private static final int[] ACCENT = {0xFF9FD65C, 0xFFE8735A, 0xFF5CD6C0, 0xFFF2B455, 0xFF8FB8FF};
     private static final int ART_W = 270, ART_H = 480;
     private final float[] hover = new float[SECTIONS.length];
     private int[][] jag = new int[0][0];
@@ -72,7 +71,6 @@ public final class PracticeScreen extends GradientScreen {
             case OPTIONS -> options(g);
             case FRIEND -> friend(g);
             case SETTINGS -> settings(g);
-            case UTILITIES -> utilities(g);
         }
     }
 
@@ -163,7 +161,6 @@ public final class PracticeScreen extends GradientScreen {
             case 1 -> go(Page.PVP);
             case 2 -> go(Page.FRIEND);
             case 3 -> send("util|step|-|-");
-            case 4 -> go(Page.UTILITIES);
             default -> go(Page.SETTINGS);
         }
     }
@@ -260,15 +257,8 @@ public final class PracticeScreen extends GradientScreen {
                     new com.scriptedsmp.Net.Pick("set|" + SETTINGS[k][0] + "|" + (on[k] ? 1 : 0) + "|-"));
             });
         }
-        g.drawCenteredTextWithShadow(textRenderer, "Rebind reset: Controls > Swap Item With Offhand", W / 2, 208, 0xFFB9BCD6);
-    }
-
-    private void utilities(DrawContext g) {
-        title(g, "UTILITIES", "extras");
-        back(g, Page.HOME);
-        button(g, "step", "Step Block setup", 130, 48, 160, 26, false, () -> send("util|step|-|-"));
-        button(g, "stats", "My records", 130, 84, 160, 26, false, () -> send("util|stats|-|-"));
-        button(g, "layout", "Reset saved layouts", 130, 120, 160, 26, false, () -> send("util|layout|-|-"));
-        button(g, "stop", "Stop practice", 130, 156, 160, 26, false, () -> send("practice|stop||0"));
+        button(g, "stats", "My records", 100, 202, 108, 22, false, () -> send("util|stats|-|-"));
+        button(g, "layout", "Reset layouts", 212, 202, 108, 22, false, () -> send("util|layout|-|-"));
+        g.drawCenteredTextWithShadow(textRenderer, "Rebind reset: Controls > Swap Item With Offhand", W / 2, 234, 0xFFB9BCD6);
     }
 }

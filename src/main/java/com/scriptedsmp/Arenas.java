@@ -38,6 +38,8 @@ final class Arenas {
             case CRYSTAL -> new Theme(Blocks.END_STONE_BRICKS, Blocks.END_STONE, Blocks.PURPUR_BLOCK, Blocks.PEARLESCENT_FROGLIGHT, Blocks.PURPUR_PILLAR);
             case ANCHOR -> new Theme(Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.POLISHED_BLACKSTONE, Blocks.GILDED_BLACKSTONE, Blocks.SHROOMLIGHT, Blocks.POLISHED_BASALT);
             case BOW -> new Theme(Blocks.MOSS_BLOCK, Blocks.GREEN_TERRACOTTA, Blocks.STRIPPED_OAK_LOG, Blocks.OCHRE_FROGLIGHT, Blocks.OAK_LOG);
+            case TOTEM, PEARL -> new Theme(Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.BLACKSTONE, Blocks.GILDED_BLACKSTONE, Blocks.SHROOMLIGHT, Blocks.POLISHED_BASALT);
+            case RUSH -> new Theme(Blocks.CHERRY_PLANKS, Blocks.BIRCH_PLANKS, Blocks.DARK_OAK_PLANKS, Blocks.OCHRE_FROGLIGHT, Blocks.STRIPPED_DARK_OAK_LOG);
             case MLG -> new Theme(Blocks.SMOOTH_STONE, Blocks.LIGHT_GRAY_CONCRETE, Blocks.LIGHT_BLUE_CONCRETE, Blocks.SEA_LANTERN, Blocks.STONE_BRICKS);
         };
     }
