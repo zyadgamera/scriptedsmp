@@ -341,7 +341,7 @@ final class Brain {
                     if (pot) {
                         bot.swingHand(Hand.MAIN_HAND, true);
                         w.spawnParticles(ParticleTypes.HEART, bot.getX(), bot.getY() + 1, bot.getZ(), 8, 0.4, 0.6, 0.4, 0);
-                        noise(w, bot, SoundEvents.ENTITY_SPLASH_POTION_BREAK.value(), 1);
+                        noise(w, bot, SoundEvents.ENTITY_SPLASH_POTION_BREAK, 1);
                     } else {
                         absorb = 4;
                         regen = 100;
