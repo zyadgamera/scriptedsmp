@@ -1,0 +1,28 @@
+name: tmp-test
+on:
+  push:
+    branches: [tmp-practice-test]
+permissions:
+  contents: write
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 9.2.0 }
+      - run: rm -f src/main/java/com/scriptedsmp/P{Smp,Manhunt,Spleef}.java
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri
+      - run: xvfb-run -a -s "-screen 0 854x480x24" gradle runClientGameTest --stacktrace --console=plain > game.log 2>&1
+      - if: always()
+        run: |
+          mkdir out
+          find build -name '*.png' -path '*screenshots*' -exec cp {} out/ \; || true
+          grep -E "KITERROR|PTEST|\[CHAT\]|ScriptedSMP|Exception|error:|Caused|^\s+at com\.scriptedsmp|AssertionError|BUILD|ERROR\]" game.log | cut -c1-600 | head -700 > out/game.txt || true
+          tail -60 game.log | cut -c1-600 > out/tail.txt
+          cd out && git init -q -b tmp-practice-shots && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" tmp-practice-shots
