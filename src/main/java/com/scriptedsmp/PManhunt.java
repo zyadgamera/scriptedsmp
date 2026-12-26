@@ -142,7 +142,8 @@ public class PManhunt implements Listener {
         m.addEnchant(Enchantment.VANISHING_CURSE, 1, true);
         Player t = targetFor(p);
         m.setLodestoneTracked(false);
-        m.setLodestone(t == null ? null : t.getLocation());
+        if (t != null && p.getWorld().getEnvironment() == World.Environment.NORMAL) p.setCompassTarget(t.getLocation());
+        else m.setLodestone(t == null ? null : t.getLocation());
         it.setItemMeta(m);
         Map<Integer, ItemStack> left = p.getInventory().addItem(it);
         for (ItemStack rest : left.values()) p.getWorld().dropItemNaturally(p.getLocation(), rest);
@@ -160,8 +161,18 @@ public class PManhunt implements Listener {
             ItemStack it = h.getInventory().getItem(i);
             if (!isTracker(it)) continue;
             CompassMeta m = (CompassMeta) it.getItemMeta();
-            m.setLodestoneTracked(false);
-            m.setLodestone(t == null ? null : t.getLocation());
+            Location old = m.hasLodestone() ? m.getLodestone() : null;
+            // any change to the item makes it bob in your hand, so aim it without touching it in the overworld
+            if (t != null && h.getWorld().getEnvironment() == World.Environment.NORMAL) {
+                h.setCompassTarget(t.getLocation());
+                if (old == null) continue;
+                m.setLodestone(null);
+            } else {
+                if (t == null && old == null) continue;
+                if (t != null && old != null && old.getWorld().equals(t.getWorld()) && old.distanceSquared(t.getLocation()) < 144) continue;
+                m.setLodestoneTracked(false);
+                m.setLodestone(t == null ? null : t.getLocation());
+            }
             it.setItemMeta(m);
             h.getInventory().setItem(i, it);
         }
