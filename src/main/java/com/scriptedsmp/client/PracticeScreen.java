@@ -28,8 +28,9 @@ public final class PracticeScreen extends GradientScreen {
     private int[][] jag = new int[0][0];
     private int jagW, jagH;
     private static final String[][] SETTINGS = {
-        {"nofall", "No fall damage"}, {"god", "Take no damage"}, {"fkey", "Swap-hand key (F) resets"},
-        {"maps", "Random maps"}, {"layout", "10s layout timer"},
+        {"nofall", "No fall damage"}, {"god", "Take no damage"}, {"fkey", "F resets"},
+        {"maps", "Random maps"}, {"layout", "10s layout timer"}, {"botcrit", "Bot crits"},
+        {"botweb", "Bot webs and lava"}, {"botbuild", "Bot builds up"}, {"botpearl", "Bot pearls"}, {"botheal", "Bot heals"},
     };
 
     private static int difficulty = 1;
@@ -251,7 +252,7 @@ public final class PracticeScreen extends GradientScreen {
         back(g, Page.HOME);
         for (int i = 0; i < SETTINGS.length; i++) {
             int k = i;
-            button(g, SETTINGS[i][0], SETTINGS[i][1] + (on[i] ? ":  ON" : ":  OFF"), 100, 40 + i * 32, 220, 24, on[i], () -> {
+            button(g, SETTINGS[i][0], SETTINGS[i][1] + (on[i] ? ": ON" : ": OFF"), 40 + (i % 2) * 172, 40 + (i / 2) * 30, 168, 24, on[i], () -> {
                 on[k] = !on[k];
                 net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
                     new com.scriptedsmp.Net.Pick("set|" + SETTINGS[k][0] + "|" + (on[k] ? 1 : 0) + "|-"));

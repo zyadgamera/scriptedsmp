@@ -16,9 +16,11 @@ public final class Catalog {
 
     public static final Entry[] MODES = {
         pvp("swordpvp", "Sword", "diamond_sword", "Diamond armour, one sword, pure timing."),
-        pvp("smp", "SMP", "golden_apple", "Sword, axe, shield, webs, water, pearls, pots.", "netherite", "Netherite", "diamond", "Diamond"),
-        pvp("axe", "Axe", "netherite_axe", "Axe and shield. Break the block, punish.", "netherite", "Netherite", "diamond", "Diamond"),
+        pvp("smp", "SMP", "golden_apple", "Sword, axe, shield, webs, water, pearls, pots.", "netherite", "Netherite", "diamond", "Diamond", "money", "Money SMP"),
+        pvp("axe", "Axe", "netherite_axe", "Axe and shield. Break the block, punish."),
         pvp("nethpot", "Neth Pot", "splash_potion", "Netherite with a bag full of healing."),
+        pvp("potpvp", "Pot", "splash_potion", "Diamond sword and a bag of pots."),
+        pvp("spearpvp", "Spear Mace", "netherite_spear", "Lunge in, smash down."),
         pvp("uhc", "UHC", "lava_bucket", "Diamond gear, webs, buckets, bows."),
         pvp("cartpvp", "Cart PvP", "tnt_minecart", "Sword fight where both sides can cart."),
 
@@ -44,18 +46,20 @@ public final class Catalog {
     /** kits for friend duels: id, name */
     public static final String[][] DUEL_KITS = {
         {"swordpvp", "Sword"}, {"smp", "SMP"}, {"axe", "Axe"}, {"nethpot", "Neth Pot"},
-        {"uhc", "UHC"}, {"cartpvp", "Cart"}, {"macepvp", "Mace"}, {"elypvp", "Ely"},
+        {"uhc", "UHC"}, {"potpvp", "Pot"}, {"spearpvp", "Spear"}, {"cartpvp", "Cart"}, {"macepvp", "Mace"}, {"elypvp", "Ely"},
     };
 
-    private static final String[] ALL_MAPS = {"classic", "meadow", "desert", "quarry", "forest", "snowfield", "bigfield", "dirtflat"};
+    private static final String[] ALL_MAPS = {"classic", "meadow", "desert", "quarry", "forest", "snowfield", "bigfield", "dirtflat", "mesa"};
 
     /** which maps make sense for which mode */
     public static String[] maps(String mode) {
         return switch (mode) {
             case "lungemace", "lungerace", "divebomb", "mlg", "totem", "pearl" -> new String[]{"classic"};
             case "crystal", "anchor" -> new String[]{"dirtflat", "classic"};
-            case "stunslam", "stunweb", "bow", "sword", "rush" -> new String[]{"classic", "meadow", "desert", "quarry", "snowfield"};
-            default -> ALL_MAPS;
+            case "stunslam", "stunweb", "bow" -> new String[]{"classic", "meadow", "desert", "quarry", "snowfield"};
+            case "sword", "rush" -> new String[]{"meadow", "desert", "quarry", "snowfield", "mesa"};
+            // fights never happen over lava: nobody gets wind charged off the map
+            default -> java.util.Arrays.copyOfRange(ALL_MAPS, 1, ALL_MAPS.length);
         };
     }
 

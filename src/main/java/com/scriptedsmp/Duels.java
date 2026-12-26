@@ -225,6 +225,10 @@ public final class Duels {
             for (UUID id : m.players) {
                 ServerPlayerEntity p = server.getPlayerManager().getPlayer(id);
                 if (p == null) continue;
+                if (m.arena.mode == Practice.Mode.UHC) {
+                    p.getHungerManager().setFoodLevel(17);
+                    p.getHungerManager().setSaturationLevel(0);
+                }
                 BlockPos c = m.arena.center;
                 if (p.getEntityWorld() != w || p.getY() < Practice.FLOOR - 8 || p.squaredDistanceTo(c.getX(), p.getY(), c.getZ()) > 80 * 80) {
                     lose(server, m, id);

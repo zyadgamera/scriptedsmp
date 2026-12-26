@@ -66,11 +66,12 @@ final class ChestMenu {
         page.add(45, "barrier", "Stop practice", "", false, () -> { p.closeHandledScreen(); Practice.pick(p, "stop", "", ""); });
         page.add(46, "book", "My records", "", false, () -> { p.closeHandledScreen(); Practice.stats(p); });
         page.add(47, "grass_block", "Step Block", "Party game", false, () -> StepBlock.menu(p));
-        String[][] settings = {{"nofall", "No fall damage"}, {"god", "Take no damage"}, {"fkey", "F resets"}, {"maps", "Random maps"}, {"layout", "10s layout timer"}};
+        String[][] settings = {{"nofall", "No fall damage"}, {"god", "Take no damage"}, {"fkey", "F resets"}, {"maps", "Random maps"}, {"layout", "10s layout timer"},
+            {"botcrit", "Bot crits"}, {"botweb", "Bot webs and lava"}, {"botbuild", "Bot builds up"}, {"botpearl", "Bot pearls"}, {"botheal", "Bot heals"}};
         for (int i = 0; i < settings.length; i++) {
             String key = settings[i][0];
             boolean on = Practice.setting(p.getUuid(), key);
-            page.add(49 + i, on ? "lime_dye" : "gray_dye", settings[i][1] + (on ? ": ON" : ": OFF"), "Click to change", on, () -> {
+            page.add(i < 5 ? 49 + i : 36 + i - 5, on ? "lime_dye" : "gray_dye", settings[i][1] + (on ? ": ON" : ": OFF"), "Click to change", on, () -> {
                 Practice.set(p.getUuid(), key, !on);
                 practice(p);
             });

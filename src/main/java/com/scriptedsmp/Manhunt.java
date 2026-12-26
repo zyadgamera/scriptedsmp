@@ -202,6 +202,17 @@ public final class Manhunt {
 
     static void point(ItemStack s, ServerPlayerEntity h, ServerPlayerEntity t) {
         if (t == null) { s.remove(DataComponentTypes.LODESTONE_TRACKER); return; }
+        // any change to the item makes it bob in your hand. In the overworld a plain compass can be
+        // aimed without touching the item at all
+        if (t.getEntityWorld() == h.getEntityWorld() && h.getEntityWorld().getRegistryKey() == net.minecraft.world.World.OVERWORLD) {
+            if (s.contains(DataComponentTypes.LODESTONE_TRACKER)) s.remove(DataComponentTypes.LODESTONE_TRACKER);
+            h.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.PlayerSpawnPositionS2CPacket(
+                net.minecraft.world.WorldProperties.SpawnPoint.create(net.minecraft.world.World.OVERWORLD, t.getBlockPos(), 0, 0)));
+            return;
+        }
+        var old = s.get(DataComponentTypes.LODESTONE_TRACKER);
+        if (old != null && old.target().isPresent() && old.target().get().dimension() == t.getEntityWorld().getRegistryKey()
+            && old.target().get().pos().getSquaredDistance(t.getBlockPos()) < 144) return;
         GlobalPos gp = GlobalPos.create(t.getEntityWorld().getRegistryKey(), t.getBlockPos());
         s.set(DataComponentTypes.LODESTONE_TRACKER, new LodestoneTrackerComponent(Optional.of(gp), false));
     }

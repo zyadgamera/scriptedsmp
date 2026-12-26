@@ -77,8 +77,7 @@ public final class StepBlock {
     static final int CALL_TICKS = 8 * 20;
     static final int GONE_TICKS = 5 * 20;
     static final int RANGE = 100_000;
-    static final int REACH = 28;          // how far around each player the ground vanishes
-    static final int DEPTH = 16;          // how far below the surface
+    static final int REACH = 22;          // how far around each player the ground vanishes
     static final int ROLL_TICKS = 70;
     private static final int FLAGS = Block.NOTIFY_LISTENERS | Block.FORCE_STATE;
     private static final Random RNG = new Random();
@@ -276,6 +275,7 @@ public final class StepBlock {
             for (ServerPlayerEntity p : online(server, g.alive)) {
                 p.getHungerManager().setFoodLevel(20);
                 if (p.getEntityWorld() != w) land(w, g, p); // no hiding in the nether
+                else if (g.phase == Phase.GONE && p.getY() < w.getBottomY() - 6) eliminate(p); // into the void
             }
             if (g.alive.size() == 0 || g.players.size() > 1 && g.alive.size() == 1) {
                 restore(w, g);
@@ -422,12 +422,6 @@ public final class StepBlock {
                 }
             }
         }
-        for (ServerPlayerEntity p : online(server, g.alive)) {
-            for (int i = 0; i < p.getInventory().size(); i++) {
-                ItemStack stack = p.getInventory().getStack(i);
-                if (stack.getItem() instanceof BlockItem item) around.add(item.getBlock());
-            }
-        }
         for (Block block : around) {
             String id = Registries.BLOCK.getId(block).getPath();
             if (g.color) {
@@ -447,6 +441,7 @@ public final class StepBlock {
         g.round++;
         g.pick = choose(server, w, g);
         g.phase = Phase.ROLL;
+        for (ServerPlayerEntity p : online(server, g.alive)) p.changeGameMode(GameMode.ADVENTURE); // no last-second blocks
         g.ticks = ROLL_TICKS;
         g.bar.setName(Text.literal("Rolling..."));
         for (ServerPlayerEntity p : online(server, g.players)) sound(p, SoundEvents.BLOCK_BEACON_ACTIVATE, 1.6f);
@@ -500,8 +495,9 @@ public final class StepBlock {
         g.removed.clear();
         g.tops.clear();
         g.area = null;
-        BlockPos.Mutable pos = new BlockPos.Mutable();
+        Set<net.minecraft.world.chunk.WorldChunk> touched = new java.util.HashSet<>();
         for (ServerPlayerEntity p : online(server, g.alive)) {
+            p.changeGameMode(GameMode.SURVIVAL); // clutching is allowed now
             int px = p.getBlockX(), pz = p.getBlockZ();
             Box around = new Box(px - REACH, w.getBottomY(), pz - REACH, px + REACH + 1, w.getTopYInclusive(), pz + REACH + 1);
             g.area = g.area == null ? around : g.area.union(around);
@@ -509,28 +505,38 @@ public final class StepBlock {
                 for (int z = pz - REACH; z <= pz + REACH; z++) {
                     long column = BlockPos.asLong(x, 0, z);
                     if (g.tops.containsKey(column)) continue;
-                    int ground = w.getTopY(Heightmap.Type.OCEAN_FLOOR, x, z);
-                    int top = w.getTopY(Heightmap.Type.WORLD_SURFACE, x, z) + 1;
-                    g.tops.put(column, Math.min(ground, p.getBlockY()));
-                    int bottom = Math.max(w.getBottomY(), Math.max(Math.min(ground, p.getBlockY()) - DEPTH, top - 70));
-                    for (int y = bottom; y <= top; y++) {
-                        pos.set(x, y, z);
-                        BlockState state = w.getBlockState(pos);
-                        // plants stay floating so people can clutch on them
-                        if (state.isAir() || state.getBlock() instanceof PlantBlock || matches(g, state)) continue;
-                        BlockEntity entity = w.getBlockEntity(pos);
-                        NbtCompound data = entity == null ? null : entity.createNbtWithIdentifyingData(w.getRegistryManager());
-                        g.removed.put(pos.toImmutable(), new Removed(state, data));
+                    g.tops.put(column, Math.min(w.getTopY(Heightmap.Type.OCEAN_FLOOR, x, z), p.getBlockY()));
+                    var chunk = w.getChunk(x >> 4, z >> 4);
+                    touched.add(chunk);
+                    var sections = chunk.getSectionArray();
+                    for (int i = 0; i < sections.length; i++) {
+                        if (sections[i].isEmpty()) continue;
+                        int base = w.getBottomY() + i * 16;
+                        for (int ly = 0; ly < 16; ly++) {
+                            BlockState state = sections[i].getBlockState(x & 15, ly, z & 15);
+                            // plants stay floating so people can clutch on them
+                            if (state.isAir() || state.getBlock() instanceof PlantBlock || matches(g, state)) continue;
+                            BlockPos at = new BlockPos(x, base + ly, z);
+                            NbtCompound data = null;
+                            if (state.hasBlockEntity()) {
+                                BlockEntity entity = w.getBlockEntity(at);
+                                if (entity != null) data = entity.createNbtWithIdentifyingData(w.getRegistryManager());
+                            }
+                            g.removed.put(at, new Removed(state, data));
+                        }
                     }
                 }
             }
         }
         writeSnapshot(server, g); // on disk first
-        for (BlockPos at : g.removed.keySet()) {
-            // empty containers first so nothing spills out
-            if (w.getBlockEntity(at) instanceof Inventory inventory) inventory.clear();
-            w.setBlockState(at, Blocks.AIR.getDefaultState(), FLAGS);
-        }
+        g.removed.forEach((at, old) -> {
+            if (old.state().hasBlockEntity()) {
+                // empty containers first so nothing spills out
+                if (w.getBlockEntity(at) instanceof Inventory inventory) inventory.clear();
+                w.setBlockState(at, Blocks.AIR.getDefaultState(), FLAGS);
+            } else raw(w, at, Blocks.AIR.getDefaultState());
+        });
+        resend(w, touched);
         for (ServerPlayerEntity p : online(server, g.players)) {
             title(p, "GONE!", rule(g), Formatting.RED);
             sound(p, SoundEvents.ENTITY_WARDEN_SONIC_BOOM, 0.9f);
@@ -562,9 +568,31 @@ public final class StepBlock {
         g.ticks = g.cooldown * 20;
     }
 
+    /** straight into the chunk: hundreds of thousands of blocks would freeze the server any other way */
+    private static void raw(ServerWorld w, BlockPos at, BlockState state) {
+        var chunk = w.getChunk(at.getX() >> 4, at.getZ() >> 4);
+        chunk.getSectionArray()[(at.getY() - w.getBottomY()) >> 4].setBlockState(at.getX() & 15, at.getY() & 15, at.getZ() & 15, state);
+    }
+
+    private static void resend(ServerWorld w, Set<net.minecraft.world.chunk.WorldChunk> chunks) {
+        for (var chunk : chunks) {
+            chunk.markNeedsSaving();
+            var packet = new net.minecraft.network.packet.s2c.play.ChunkDataS2CPacket(chunk, w.getLightingProvider(), null, null);
+            for (ServerPlayerEntity p : net.fabricmc.fabric.api.networking.v1.PlayerLookup.tracking(w, chunk.getPos())) {
+                p.networkHandler.sendPacket(packet);
+            }
+        }
+    }
+
     private static void restore(ServerWorld w, Game g) {
         if (g.removed.isEmpty()) return;
-        g.removed.forEach((pos, old) -> put(w, pos, old.state(), old.data()));
+        Set<net.minecraft.world.chunk.WorldChunk> touched = new java.util.HashSet<>();
+        g.removed.forEach((pos, old) -> {
+            touched.add(w.getChunk(pos.getX() >> 4, pos.getZ() >> 4));
+            if (old.state().hasBlockEntity()) put(w, pos, old.state(), old.data());
+            else raw(w, pos, old.state());
+        });
+        resend(w, touched);
         g.removed.clear();
         deleteSnapshot();
     }

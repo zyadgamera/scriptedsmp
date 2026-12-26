@@ -42,12 +42,12 @@ import java.util.Random;
 final class Brain {
     /** what a difficulty is made of; eatAt = food + saturation below which it wants to eat */
     record Skill(int react, double accuracy, int swing, double reach, double speed, double web, double healAt,
-                 double healChance, double block, double crit, double jumpReset, double eatAt, double taunt) {}
+                 double healChance, double block, double crit, double jumpReset, double eatAt) {}
 
     static final Skill[] SKILLS = {
-        new Skill(12, 0.55, 22, 2.6, 0.18, 0.30, 7, 0.45, 0.15, 0.08, 0.04, 10, 0.10),
-        new Skill(7, 0.80, 15, 2.85, 0.24, 0.60, 9, 0.70, 0.45, 0.45, 0.30, 18, 0.25),
-        new Skill(3, 0.96, 13, 3.0, 0.285, 0.85, 10, 0.90, 0.70, 0.80, 0.70, 23, 0.40),
+        new Skill(13, 0.45, 25, 2.4, 0.17, 0.20, 7, 0.35, 0.12, 0.00, 0.00, 10),
+        new Skill(9, 0.65, 18, 2.65, 0.22, 0.45, 8, 0.60, 0.35, 0.12, 0.12, 18),
+        new Skill(6, 0.78, 14, 2.85, 0.265, 0.65, 9, 0.80, 0.55, 0.30, 0.35, 23),
     };
 
     enum State { FIGHT, RETREAT, EAT }
@@ -58,9 +58,10 @@ final class Brain {
     float hp = 20, absorb;
     int lastHit = -100;
     private int time, swing, shield, shieldCool, web, webCool, stuck, heals, waters, strafe = 1, thinkCool, cartCool, cartStep, stun;
-    private int food, meals, regen, timer, taunt, blocks, pearls, pearlWait, lavas, lavaCool, lavaTime, pathAge;
+    private int food, meals, regen, timer, blocks, pearls, pearlWait, lavas, lavaCool, lavaTime, pathAge;
     private float saturation, exhaustion;
-    private boolean ready, snack, critPlan, jumpNext, wasStuck;
+    private boolean uhc, ready, snack, critPlan, jumpNext, buffed;
+    private int critCool, high, combo, comboAt, backOff;
     private BlockPos water, lava, rail, base, goal;
     private TntMinecartEntity cart;
     private List<BlockPos> path = List.of();
@@ -87,21 +88,23 @@ final class Brain {
         meals = 4 + s.diff * 4;
         regen = 0;
         timer = 0;
-        taunt = 0;
         blocks = 32;
-        pearls = s.mode == Practice.Mode.SMP ? s.diff + 1 : 0;
+        critCool = high = combo = backOff = 0;
+        buffed = false;
+        uhc = s.mode == Practice.Mode.UHC;
+        pearls = s.mode == Practice.Mode.SMP || s.mode == Practice.Mode.CARTPVP || s.mode == Practice.Mode.SPEARPVP ? s.diff + 1 : 0;
         pearlWait = 0;
         lavas = s.mode == Practice.Mode.UHC ? s.diff + 1 : 0;
         lavaCool = 200;
         lavaTime = 0;
-        heals = s.mode == Practice.Mode.NETHPOT ? 8 : s.mode == Practice.Mode.SWORDPVP ? 0 : 3 + s.diff;
+        heals = s.mode == Practice.Mode.NETHPOT || s.mode == Practice.Mode.POTPVP ? 6 + s.diff * 3 : s.mode == Practice.Mode.SWORDPVP ? 0 : 3 + s.diff;
         waters = s.mode == Practice.Mode.SMP || s.mode == Practice.Mode.UHC ? 2 + s.diff : 0;
         water = null;
         lava = null;
         rail = null;
         base = null;
         cart = null;
-        critPlan = jumpNext = wasStuck = false;
+        critPlan = jumpNext = false;
         path = List.of();
         goal = null;
         seen.clear();
@@ -114,11 +117,12 @@ final class Brain {
 
     private static boolean webs(Practice.Mode m) { return m == Practice.Mode.SMP || m == Practice.Mode.UHC; }
     static boolean shields(Practice.Mode m) {
-        return m == Practice.Mode.SMP || m == Practice.Mode.AXE || m == Practice.Mode.UHC || m == Practice.Mode.CARTPVP;
+        return m == Practice.Mode.SMP || m == Practice.Mode.AXE || m == Practice.Mode.UHC || m == Practice.Mode.CARTPVP || m == Practice.Mode.SPEARPVP;
     }
 
-    private static boolean diamond(Practice.Session s) {
-        return s.mode == Practice.Mode.SWORDPVP || s.mode == Practice.Mode.UHC || s.variant.equals("diamond");
+    static boolean diamond(Practice.Session s) {
+        return s.mode == Practice.Mode.SWORDPVP || s.mode == Practice.Mode.UHC || s.mode == Practice.Mode.AXE
+            || s.mode == Practice.Mode.POTPVP || s.variant.equals("diamond");
     }
 
     private void hold(Practice.Session s, ServerWorld w, String item) {
@@ -134,9 +138,19 @@ final class Brain {
         w.playSound(null, bot.getX(), bot.getY(), bot.getZ(), sound, SoundCategory.PLAYERS, 1, pitch);
     }
 
-    /** the bot just beat you */
-    void celebrate(Practice.Session s) {
-        if (RNG.nextDouble() < SKILLS[Math.min(2, s.diff)].taunt + 0.3) taunt = 24;
+    private boolean allowed(Practice.Session s, String what) { return Practice.setting(s.player, what); }
+
+    /** turns toward a point at a human speed */
+    private static float face(MannequinEntity bot, Vec3d to, float speed) {
+        double x = to.x - bot.getX(), z = to.z - bot.getZ(), y = to.y + 1.62 - bot.getEyeY();
+        float want = (float) Math.toDegrees(Math.atan2(z, x)) - 90;
+        float off = net.minecraft.util.math.MathHelper.wrapDegrees(want - bot.getYaw());
+        float yaw = bot.getYaw() + Math.max(-speed, Math.min(speed, off));
+        bot.setYaw(yaw);
+        bot.setHeadYaw(yaw);
+        bot.setBodyYaw(yaw);
+        bot.setPitch((float) -Math.toDegrees(Math.atan2(y, Math.sqrt(x * x + z * z))));
+        return Math.abs(off) - speed;
     }
 
     /** false = the hit is stopped (shield, too fast) */
@@ -161,7 +175,12 @@ final class Brain {
         lastHit = time;
         Skill skill = SKILLS[Math.min(2, s.diff)];
         if (!s.npc()) jumpNext = RNG.nextDouble() < skill.jumpReset;
-        taunt = 0;
+        combo = time - comboAt < 24 ? combo + 1 : 1;
+        comboAt = time;
+        if (combo >= 3 && s.diff > 0) { // getting comboed: reset it
+            backOff = 14;
+            combo = 0;
+        }
         exhaustion += 0.4f;
         hurt(p, w, s, amount * (diamond(s) ? 0.27f : 0.2f)); // about what the armour would let through
         Practice.sparks(w, s, ParticleTypes.CRIT, 8);
@@ -229,8 +248,6 @@ final class Brain {
         double fx = bot.getX() - s.center.getX() - 0.5, fz = bot.getZ() - s.center.getZ() - 0.5;
         if (bot.getY() < Practice.FLOOR - 2 || Math.max(Math.abs(fx), Math.abs(fz)) > s.arena + 1) Practice.placeBot(s);
         if (s.npc() || s.layout > 0 || s.resetIn > 0) {
-            // still allowed to show off between rounds
-            if (taunt > 0) bot.setPose(--taunt / 3 % 2 == 1 ? EntityPose.CROUCHING : EntityPose.STANDING);
             return;
         }
         time++;
@@ -247,6 +264,17 @@ final class Brain {
         if (shieldCool > 0) shieldCool--;
         if (webCool > 0) webCool--;
         if (lavaCool > 0) lavaCool--;
+        if (critCool > 0) critCool--;
+        if (backOff > 0) backOff--;
+        high = p.isOnGround() && p.getY() - bot.getY() >= 2.8 ? high + 1 : 0;
+        float aim = face(bot, at, 12 + s.diff * 11);
+        // opens a fight by potting up, like you would
+        if (!buffed && time > 4 && s.diff > 0 && (s.mode == Practice.Mode.SMP || s.mode == Practice.Mode.NETHPOT
+            || s.mode == Practice.Mode.POTPVP || s.mode == Practice.Mode.CARTPVP || s.mode == Practice.Mode.SPEARPVP)) {
+            buffed = true;
+            noise(w, bot, SoundEvents.ENTITY_SPLASH_POTION_BREAK, 1);
+            w.spawnParticles(ParticleTypes.HAPPY_VILLAGER, bot.getX(), bot.getY() + 1, bot.getZ(), 14, 0.4, 0.7, 0.4, 0);
+        }
         if (thinkCool > 0) thinkCool--;
         if (cartCool > 0) cartCool--;
         hunger(s);
@@ -273,7 +301,6 @@ final class Brain {
         BlockPos feet = bot.getBlockPos();
         boolean inWeb = w.getBlockState(feet).isOf(Blocks.COBWEB) || w.getBlockState(feet.up()).isOf(Blocks.COBWEB);
         if ((inWeb || (burning && waters > 0)) && water == null) {
-            wasStuck = true;
             if (state == State.EAT) stopEating(s);
             stuck++;
             if (waters > 0 && stuck > skill.react + 3) {
@@ -296,14 +323,10 @@ final class Brain {
             if (waters == 0 && stuck % 5 == 0) bot.swingHand(Hand.MAIN_HAND, true);
         } else {
             stuck = 0;
-            if (wasStuck && !inWeb && !burning) {
-                wasStuck = false;
-                if (RNG.nextDouble() < skill.taunt) taunt = 12; // got out of that one
-            }
         }
 
         // low: decide whether to run and heal or keep swinging
-        if (state == State.FIGHT && heals > 0 && hp <= skill.healAt && thinkCool == 0) {
+        if (state == State.FIGHT && heals > 0 && hp <= skill.healAt && thinkCool == 0 && allowed(s, "botheal")) {
             thinkCool = 100;
             if (RNG.nextDouble() < skill.healChance) retreat(s, false);
         }
@@ -350,7 +373,6 @@ final class Brain {
                     }
                 }
                 stopEating(s);
-                if (RNG.nextDouble() < skill.taunt && flat > 4) taunt = 12;
             }
         }
 
@@ -358,7 +380,7 @@ final class Brain {
         if (s.mode == Practice.Mode.CARTPVP && state == State.FIGHT && carts(w, s, skill, at, flat)) return;
 
         // throw a pearl to close a long gap
-        if (pearls > 0 && s.diff > 0 && state == State.FIGHT && flat > 13 && pearlWait == 0) pearlWait = 12 + skill.react;
+        if (pearls > 0 && s.diff > 0 && allowed(s, "botpearl") && state == State.FIGHT && flat > 13 && pearlWait == 0) pearlWait = 12 + skill.react;
         if (pearlWait > 0) {
             hold(s, w, "ender_pearl");
             if (pearlWait == 12) {
@@ -377,6 +399,18 @@ final class Brain {
             }
         }
 
+        // spear mace: lunge across the gap
+        if (s.mode == Practice.Mode.SPEARPVP && state == State.FIGHT && s.diff > 0 && critCool == 0 && bot.isOnGround()
+            && flat > 4.5 && flat < 11 && canSee(w, bot, p.getEyePos()) && time - lastHit > 10) {
+            critCool = 90 - s.diff * 20;
+            hold(s, w, "netherite_spear");
+            bot.swingHand(Hand.MAIN_HAND, true);
+            noise(w, bot, SoundEvents.ITEM_TRIDENT_THROW.value(), 1.3f);
+            bot.setVelocity(x / flat * 0.95, 0.35, z / flat * 0.95);
+            swing = 7;
+            return;
+        }
+
         // shield: when you close in, crouched behind it
         if (shields(s.mode) && state == State.FIGHT) {
             if (shield > 0 && --shield == 0) Practice.raiseShield(s, false);
@@ -391,7 +425,7 @@ final class Brain {
         }
 
         // web or lava, only where its hand could really reach
-        if (webs(s.mode) && state == State.FIGHT && !s.shieldOn && p.isOnGround()) {
+        if (webs(s.mode) && allowed(s, "botweb") && state == State.FIGHT && !s.shieldOn && p.isOnGround()) {
             if (webCool == 0) {
                 webCool = 100 + RNG.nextInt(90) - s.diff * 15;
                 if (RNG.nextDouble() < skill.web) {
@@ -419,26 +453,23 @@ final class Brain {
 
         boolean climbing = build(w, s, p, at, flat);
         if (!climbing) move(w, s, skill, p, at, flat, inLava);
-
-        if (taunt > 0) {
-            bot.setPose(--taunt / 3 % 2 == 1 ? EntityPose.CROUCHING : EntityPose.STANDING);
-            return;
-        }
-        bot.setPose(s.shieldOn ? EntityPose.CROUCHING : EntityPose.STANDING);
+        bot.setPose(EntityPose.STANDING);
 
         // swing
         if (state == State.FIGHT && !climbing && pearlWait == 0) {
             boolean breaker = p.isBlocking() && s.diff > 0 && shields(s.mode) && s.mode != Practice.Mode.CARTPVP;
             if (swing < 5) hold(s, w, breaker ? (diamond(s) ? "diamond_axe" : "netherite_axe") : weapon(s));
             // jump first so that the hit lands on the way down
-            if (swing == 6 && bot.isOnGround() && flat < skill.reach + 1 && !s.shieldOn && RNG.nextDouble() < skill.crit) {
+            if (swing == 6 && critCool == 0 && allowed(s, "botcrit") && bot.isOnGround() && flat < skill.reach + 1 && !s.shieldOn
+                && RNG.nextDouble() < skill.crit) {
+                critCool = 50;
                 critPlan = true;
                 jump(bot, s);
             }
             if (swing == 0 && !s.shieldOn) {
                 boolean falling = !bot.isOnGround() && bot.getVelocity().y < 0;
                 if (critPlan && !falling && !bot.isOnGround()) return; // still going up
-                if (distance(bot, p) <= skill.reach && canSee(w, bot, p.getEyePos())) attack(w, s, p, skill, falling);
+                if (aim < 20 && backOff == 0 && distance(bot, p) <= skill.reach && canSee(w, bot, p.getEyePos())) attack(w, s, p, skill, falling);
             }
         }
     }
@@ -462,6 +493,7 @@ final class Brain {
         if (regen > 0 && --regen % 25 == 0) hp = Math.min(20, hp + 1);
         if (hp >= 20 || hp <= 0) return;
         boolean full = food >= 20 && saturation > 0;
+        if (uhc) return; // no natural regeneration
         if (food >= 18 && time % (full ? 20 : 80) == 0) {
             hp = Math.min(20, hp + 1);
             exhaustion += 5;
@@ -479,8 +511,9 @@ final class Brain {
         MannequinEntity bot = s.bot;
         double up = at.y - bot.getY();
         if (base == null) {
-            if (state != State.FIGHT || blocks == 0 || !bot.isOnGround() || !p.isOnGround() || up < 2.2 || flat > 5
-                || time - lastHit < 8) return false;
+            // only after you have clearly been up there for a while
+            if (state != State.FIGHT || blocks == 0 || !allowed(s, "botbuild") || !bot.isOnGround() || high < 50 - s.diff * 10
+                || up < 2.8 || flat > 4.5 || time - lastHit < 8) return false;
             base = bot.getBlockPos();
             jump(bot, s);
         }
@@ -550,11 +583,12 @@ final class Brain {
         dz /= far;
 
         double speed = food > 6 ? skill.speed : skill.speed * 0.75;
+        if (buffed) speed *= 1.1;
         double forward = 1, side = 0;
         if (state == State.EAT) speed *= 0.35;
         else if (!fleeing) {
             if (s.shieldOn) speed *= 0.35;
-            forward = flat > skill.reach - 0.3 ? 1 : flat < 1.8 ? -0.6 : 0.1;
+            forward = backOff > 0 ? -0.8 : flat > skill.reach - 0.3 ? 1 : flat < 1.8 ? -0.6 : 0.1;
             // w-tap: a tiny stop right after a swing
             if (swing > skill.swing - 3 && skill.react < 10) forward = -0.2;
             side = flat < 5.5 && s.diff > 0 ? s.strafe * (s.diff == 2 ? 0.9 : 0.5) : 0;
@@ -600,7 +634,8 @@ final class Brain {
             noise(w, bot, SoundEvents.ENTITY_PLAYER_ATTACK_NODAMAGE, 1);
             return;
         }
-        float damage = 10 + s.diff * 1.5f;
+        float damage = 9 + s.diff * 1.5f;
+        if (buffed) damage *= 1.15f;
         if (s.mode == Practice.Mode.AXE) damage *= 1.3f;
         if (crit) damage *= 1.5f;
         boolean blocking = p.isBlocking();

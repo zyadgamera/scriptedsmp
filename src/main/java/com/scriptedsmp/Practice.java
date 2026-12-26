@@ -95,14 +95,14 @@ public final class Practice {
 
 
     enum Mode {
-        SMP("smp"), AXE("axe"), SWORDPVP("swordpvp"), NETHPOT("nethpot"), UHC("uhc"), CARTPVP("cartpvp"),
+        SMP("smp"), AXE("axe"), SWORDPVP("swordpvp"), NETHPOT("nethpot"), POTPVP("potpvp"), SPEARPVP("spearpvp"), UHC("uhc"), CARTPVP("cartpvp"),
         MACEPVP("macepvp"), ELYPVP("elypvp"), SWORD("sword"), STUNSLAM("stunslam"), STUNWEB("stunweb"), DIVEBOMB("divebomb"),
         LUNGEMACE("lungemace"), LUNGERACE("lungerace"), CART("cart"), CRYSTAL("crystal"), ANCHOR("anchor"),
         BOW("bow"), MLG("mlg"), TOTEM("totem"), PEARL("pearl"), RUSH("rush");
 
         final String id, help;
         Mode(String id) { this.id = id; this.help = Catalog.entry(id) == null ? "" : Catalog.entry(id).help(); }
-        boolean lunge() { return this == LUNGEMACE || this == LUNGERACE; }
+        boolean lunge() { return this == LUNGERACE; }
         /** a real fight: the bot walks, hits back and you have normal health */
         boolean duel() { return ordinal() <= CARTPVP.ordinal(); }
         /** kits for fighting a friend; there is no bot for these */
@@ -139,6 +139,7 @@ public final class Practice {
         boolean splat, landed;             // mlg
         int settled;                       // mlg: ticks since reaching the ground
         String mlg = "water";              // mlg: the item for this round
+        final List<String> queue = new ArrayList<>(); // random mlg: what is still to come
         final Brain brain = new Brain();
         int strafe = 1, wins, losses;
         String map = "classic";
@@ -767,20 +768,18 @@ public final class Practice {
      * so you never have to spin around, and it curves back before reaching the edge of the lava.
      */
     static void hop(ServerWorld w, Session s, boolean first) {
-        BlockPos from = s.pads.get(s.pads.size() - 1);
-        double offX = s.center.getX() - from.getX(), offZ = s.center.getZ() - from.getZ();
-        double turn = Math.toRadians(RNG.nextDouble() * 70 - 35);
-        if (offX * offX + offZ * offZ > 30 * 30) {
-            double home = Math.atan2(offZ, offX) - s.heading;
-            home = Math.atan2(Math.sin(home), Math.cos(home));
-            turn = Math.max(-Math.toRadians(35), Math.min(Math.toRadians(35), home));
+        ServerPlayerEntity p = w.getServer().getPlayerManager().getPlayer(s.player);
+        double facing = p == null ? 0 : Math.toRadians(p.getYaw()) + Math.PI / 2;
+        facing += Math.toRadians(RNG.nextDouble() * 60 - 30);
+        double dist = 6 + s.diff + RNG.nextDouble() * 2;
+        double x = s.anchor.x + Math.cos(facing) * dist, z = s.anchor.z + Math.sin(facing) * dist;
+        double cx = s.center.getX() + 0.5, cz = s.center.getZ() + 0.5;
+        if (Math.hypot(x - cx, z - cz) > 12) { // too near the edge: head back across
+            double home = Math.atan2(cz - s.anchor.z, cx - s.anchor.x);
+            x = s.anchor.x + Math.cos(home) * dist;
+            z = s.anchor.z + Math.sin(home) * dist;
         }
-        if (!first) s.heading += turn;
-        int dist = 10 + s.diff * 2 + RNG.nextInt(2);
-        BlockPos next = from.add((int) Math.round(Math.cos(s.heading) * dist), 0, (int) Math.round(Math.sin(s.heading) * dist));
-        Arenas.pad(w, s, next);
-        Arenas.trimPads(w, s);
-        s.anchor = new Vec3d(next.getX(), FLOOR + 1, next.getZ());
+        s.anchor = new Vec3d(x, FLOOR + 2 + RNG.nextInt(2), z); // it just hangs there
         placeBot(s);
     }
 
@@ -798,7 +797,7 @@ public final class Practice {
         bot.getAttributeInstance(EntityAttributes.MAX_HEALTH).setBaseValue(1024);
         bot.setHealth(1024);
 
-        boolean diamond = s.mode == Mode.SWORDPVP || s.mode == Mode.UHC || (s.mode == Mode.SWORD || s.mode.duel()) && s.variant.equals("diamond");
+        boolean diamond = Brain.diamond(s);
         bot.equipStack(EquipmentSlot.HEAD, gear(w, diamond ? "diamond_helmet" : "netherite_helmet", 1, "protection", 4));
         bot.equipStack(EquipmentSlot.CHEST, gear(w, diamond ? "diamond_chestplate" : "netherite_chestplate", 1, "protection", 4));
         bot.equipStack(EquipmentSlot.LEGS, gear(w, diamond ? "diamond_leggings" : "netherite_leggings", 1, "protection", 4));
@@ -865,7 +864,7 @@ public final class Practice {
         boolean smash = mace && p.fallDistance > 1.5 && !p.isGliding();
         sparks(w, s, ParticleTypes.CRIT, 12);
 
-        if (s.mode.lunge() && !s.running) {
+        if (s.mode == Mode.LUNGEMACE && !s.running) {
             startLunge(p, w, s);
             return false;
         }
@@ -883,6 +882,9 @@ public final class Practice {
             if (axe) {
                 raiseShield(s, false);
                 s.shieldDownFor = shieldDownTicks(s);
+                if (s.mode == Mode.STUNWEB) { // it flies back; web the spot where it lands
+                    s.bot.takeKnockback(1.0 + RNG.nextDouble() * 0.6, p.getX() - s.bot.getX(), p.getZ() - s.bot.getZ());
+                }
                 sound(p, SoundEvents.ITEM_SHIELD_BREAK.value(), 1.0f);
                 bar(p, s.mode == Mode.STUNWEB ? "Shield down - web it!" : "Shield down - mace it!", Formatting.YELLOW);
             } else {
@@ -960,7 +962,8 @@ public final class Practice {
 
     static int shieldDownTicks(Session s) {
         if (s.mode == Mode.STUNSLAM && s.variant.equals("firework")) return 70 - s.diff * 15;
-        if (s.mode == Mode.STUNSLAM || s.mode == Mode.STUNWEB) return 30 - s.diff * 9; // easy 1.5s, hard 0.6s
+        if (s.mode == Mode.STUNWEB) return 44 - s.diff * 8;
+        if (s.mode == Mode.STUNSLAM) return 30 - s.diff * 9; // easy 1.5s, hard 0.6s
         return 20;
     }
 
@@ -1010,17 +1013,19 @@ public final class Practice {
         s.best = Math.max(s.best, s.streak);
         sound(p, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f);
         sparks((ServerWorld) s.bot.getEntityWorld(), s, ParticleTypes.TOTEM_OF_UNDYING, 30);
-        bar(p, "Streak " + s.streak + "   Try " + s.tries + "/" + TRIES, Formatting.GREEN);
+        bar(p, "Streak " + s.streak + "   Try " + s.tries + "/" + tries(s), Formatting.GREEN);
         record(p, s, s.streak);
-        if (s.tries >= TRIES) finish(p, s, s.hits + "/" + TRIES + " hits, best streak " + s.best);
+        if (s.tries >= tries(s)) finish(p, s, s.hits + "/" + tries(s) + " done, best streak " + s.best);
         else s.resetIn = s.mode == Mode.STUNSLAM ? 2 : 30; // stun slam shields again at once
     }
+
+    static int tries(Session s) { return s.mode == Mode.MLG && s.variant.equals("random") ? 5 : TRIES; }
 
     static void miss(ServerPlayerEntity p, Session s, String why) {
         s.streak = 0;
         s.tries++;
-        bar(p, why + "   Try " + s.tries + "/" + TRIES, Formatting.RED);
-        if (s.tries >= TRIES) finish(p, s, s.hits + "/" + TRIES + " hits, best streak " + s.best);
+        bar(p, why + "   Try " + s.tries + "/" + tries(s), Formatting.RED);
+        if (s.tries >= tries(s)) finish(p, s, s.hits + "/" + tries(s) + " done, best streak " + s.best);
         else s.resetIn = s.mode == Mode.STUNSLAM ? 2 : 20;
     }
 
@@ -1066,7 +1071,7 @@ public final class Practice {
     }
 
     // ------------------------------------------------------------------ settings
-    static final String[] SETTINGS = {"nofall", "god", "fkey", "maps", "layout"};
+    static final String[] SETTINGS = {"nofall", "god", "fkey", "maps", "layout", "botcrit", "botweb", "botbuild", "botpearl", "botheal"};
 
     static boolean setting(UUID id, String key) {
         return SETTING_CACHE.computeIfAbsent(id, k -> readData("settings", k)).getBoolean(key, !key.equals("god"));
@@ -1130,18 +1135,6 @@ public final class Practice {
             pz = a.z;
             yaw = (float) Math.toDegrees(Math.atan2(-(b.x - a.x), b.z - a.z));
         }
-        if (s.mode == Mode.LUNGEMACE) {
-            for (BlockPos pos : new ArrayList<>(s.built.keySet())) {
-                if (pos.getY() < FLOOR - 4) continue; // keep the pillars down in the lava
-                set(w, pos, Blocks.AIR.getDefaultState());
-                s.built.remove(pos);
-            }
-            s.floor.clear();
-            s.pads.clear();
-            s.heading = Math.PI / 2; // +z, the way the player faces
-            Arenas.pad(w, s, s.center);
-            pz = s.center.getZ() - 2.5;
-        }
         Arenas.repair(w, s);
         s.anchor = new Vec3d(s.center.getX() + 0.5, FLOOR + 1, s.center.getZ() + 0.5);
         if (s.mode == Mode.MLG) s.anchor = s.anchor.add(0, 0, 9); // out of the landing spot
@@ -1150,8 +1143,13 @@ public final class Practice {
         raiseShield(s, shields(s) && !s.mode.lunge()); // lunge: not until you start
         if (s.mode == Mode.MLG) {
             if (s.variant.equals("random")) {
-                String[] all = Catalog.entry("mlg").variants();
-                s.mlg = all[RNG.nextInt(all.length - 1)];
+                // five rounds, each a different one
+                if (s.tries == 0 || s.queue.isEmpty()) {
+                    s.queue.clear();
+                    for (String v : Catalog.entry("mlg").variants()) if (!v.equals("random")) s.queue.add(v);
+                    java.util.Collections.shuffle(s.queue, RNG);
+                }
+                s.mlg = s.queue.remove(0);
             } else s.mlg = s.variant;
             mlgTower(w, s);
         }
@@ -1201,7 +1199,7 @@ public final class Practice {
     /** the post a ladder can be placed on */
     static void mlgTower(ServerWorld w, Session s) {
         BlockState state = s.mlg.equals("ladder") ? Blocks.STRIPPED_OAK_LOG.getDefaultState() : Blocks.AIR.getDefaultState();
-        for (int y = 1; y <= 8; y++) set(w, s.center.up(y), state);
+        for (int y = 1; y <= 8; y++) set(w, s.center.up(y), y == 1 ? state : Blocks.AIR.getDefaultState());
     }
 
     // ------------------------------------------------------------------ kits
@@ -1220,6 +1218,11 @@ public final class Practice {
         p.playerScreenHandler.setCursorStack(ItemStack.EMPTY);
         var inv = p.getInventory();
         inv.clear();
+        String file = Kits.name(s.mode, s.variant);
+        if (file != null) {
+            fileKit(p, w, s, file);
+            return;
+        }
         boolean diamond = s.mode == Mode.SWORDPVP || s.mode == Mode.UHC || (s.mode == Mode.SWORD || s.mode.duel()) && s.variant.equals("diamond");
         String tier = diamond ? "diamond_" : "netherite_";
         p.equipStack(EquipmentSlot.HEAD, gear(w, tier + "helmet", 1, "protection", 4, "unbreaking", 3, "mending", 1));
@@ -1244,56 +1247,23 @@ public final class Practice {
 
         Map<Integer, ItemStack> k = new LinkedHashMap<>();
         switch (s.mode) {
-            case SMP -> {
-                k.put(0, sword); k.put(1, axe); k.put(2, gear(w, "golden_apple", 16)); k.put(3, gear(w, "cobweb", 8));
-                k.put(4, gear(w, "water_bucket", 1)); k.put(5, gear(w, "ender_pearl", 8));
-                k.put(6, gear(w, "bow", 1, "power", 4, "unbreaking", 3)); k.put(40, shield); k.put(9, gear(w, "arrow", 16));
-                k.put(7, gear(w, "oak_log", 32)); k.put(8, totem);
-                k.put(10, potion(Items.SPLASH_POTION, Potions.STRONG_STRENGTH)); k.put(11, potion(Items.SPLASH_POTION, Potions.STRONG_SWIFTNESS));
-                k.put(12, potion(Items.SPLASH_POTION, Potions.LONG_FIRE_RESISTANCE)); k.put(13, gear(w, "experience_bottle", 64));
-            }
-            case SWORDPVP -> k.put(0, sword);
-            case NETHPOT -> {
-                k.put(0, sword); k.put(1, gear(w, "golden_apple", 16)); k.put(2, potion(Items.SPLASH_POTION, Potions.STRONG_STRENGTH));
-                k.put(3, potion(Items.SPLASH_POTION, Potions.STRONG_SWIFTNESS)); k.put(40, totem);
-                for (int slot = 4; slot < 36; slot++) if (!k.containsKey(slot)) k.put(slot, potion(Items.SPLASH_POTION, Potions.STRONG_HEALING));
-            }
-            case UHC -> {
-                k.put(0, sword); k.put(1, axe); k.put(2, gear(w, "golden_apple", 8)); k.put(3, gear(w, "cobweb", 8));
-                k.put(4, gear(w, "water_bucket", 1)); k.put(5, gear(w, "lava_bucket", 1)); k.put(6, gear(w, "oak_planks", 64));
-                k.put(7, gear(w, "bow", 1, "power", 2)); k.put(8, crossbow.copy()); k.put(40, shield); k.put(9, gear(w, "arrow", 24));
-            }
-            case CARTPVP -> {
-                k.put(0, sword); k.put(1, gear(w, "rail", 16)); k.put(2, gear(w, "tnt_minecart", 1));
-                k.put(3, gear(w, "bow", 1, "flame", 1, "power", 3, "infinity", 1)); k.put(4, gear(w, "golden_apple", 8));
-                k.put(5, gear(w, "tnt_minecart", 1)); k.put(6, gear(w, "tnt_minecart", 1)); k.put(7, gear(w, "tnt_minecart", 1));
-                k.put(40, shield); k.put(9, arrows);
-            }
-            case MACEPVP -> {
-                k.put(0, sword); k.put(1, axe); k.put(2, mace); k.put(3, charges); k.put(4, gear(w, "ender_pearl", 8));
-                k.put(5, gear(w, "golden_apple", 16)); k.put(40, totem);
-            }
             case ELYPVP -> {
                 k.put(0, sword); k.put(1, mace); k.put(2, rockets); k.put(3, chest); k.put(4, gear(w, "golden_apple", 16));
                 k.put(40, totem);
-            }
-            case AXE -> {
-                k.put(0, axe); k.put(1, sword); k.put(2, crossbow.copy()); k.put(3, gear(w, "golden_apple", 4));
-                k.put(40, shield); k.put(9, gear(w, "arrow", 8));
             }
             case STUNSLAM -> {
                 k.put(0, axe); k.put(1, mace);
                 if (s.variant.equals("firework")) { k.put(2, rockets); k.put(3, chest); }
                 else k.put(2, charges);
             }
-            case STUNWEB -> { k.put(0, axe); k.put(1, gear(w, "cobweb", 64)); k.put(2, mace); k.put(3, charges); }
+            case STUNWEB -> { k.put(0, axe); k.put(1, gear(w, "cobweb", 64)); }
             case DIVEBOMB -> {
                 k.put(0, mace);
                 k.put(1, chest);
                 k.put(2, s.variant.equals("wind") ? charges : rockets);
                 if (s.hard) k.put(3, axe);
             }
-            case LUNGEMACE -> { k.put(0, spear); k.put(1, mace); if (s.hard) k.put(2, axe); }
+            case LUNGEMACE -> { k.put(0, spear); k.put(1, mace); k.put(2, charges); if (s.hard) k.put(3, axe); }
             case LUNGERACE -> k.put(0, spear);
             case SWORD, RUSH -> k.put(0, sword);
             case TOTEM -> { for (int slot = 0; slot < 27; slot++) k.put(slot, gear(w, "totem_of_undying", 1)); k.put(40, totem); }
@@ -1343,6 +1313,42 @@ public final class Practice {
         place(p, s, k);
         if (off != null) p.equipStack(EquipmentSlot.OFFHAND, off);
         p.playerScreenHandler.sendContentUpdates();
+    }
+
+    /** a kit from a file, rearranged the way this player last had it */
+    static void fileKit(ServerPlayerEntity p, ServerWorld w, Session s, String file) {
+        Map<Integer, ItemStack> kit = Kits.load(w, file);
+        NbtCompound order = readData("layouts", p.getUuid()).getCompoundOrEmpty("kit_" + file);
+        var inv = p.getInventory();
+        Set<Integer> used = new HashSet<>();
+        for (int slot = 0; slot < inv.size(); slot++) {
+            int from = order.getInt("" + slot, -1);
+            if (from >= 0 && kit.containsKey(from) && used.add(from)) inv.setStack(slot, kit.get(from).copy());
+        }
+        kit.forEach((slot, stack) -> {
+            if (used.contains(slot)) return;
+            if (slot < inv.size() && inv.getStack(slot).isEmpty()) inv.setStack(slot, stack.copy());
+            else inv.insertStack(stack.copy());
+        });
+        p.playerScreenHandler.sendContentUpdates();
+    }
+
+    static void saveKitOrder(ServerPlayerEntity p, Session s, String file) {
+        Map<Integer, ItemStack> kit = Kits.load(p.getEntityWorld().getServer().getOverworld(), file);
+        NbtCompound order = new NbtCompound();
+        Set<Integer> used = new HashSet<>();
+        var inv = p.getInventory();
+        for (int slot = 0; slot < inv.size(); slot++) {
+            for (var e : kit.entrySet()) {
+                if (used.contains(e.getKey()) || !ItemStack.areItemsAndComponentsEqual(e.getValue(), inv.getStack(slot))) continue;
+                used.add(e.getKey());
+                order.putInt("" + slot, e.getKey());
+                break;
+            }
+        }
+        NbtCompound all = readData("layouts", p.getUuid());
+        all.put("kit_" + file, order);
+        writeData("layouts", p.getUuid(), all);
     }
 
     static ItemStack potion(Item item, RegistryEntry<Potion> type) {
@@ -1419,7 +1425,10 @@ public final class Practice {
             p.setHealth(p.getMaxHealth());
             p.extinguish();
         }
-        p.getHungerManager().setFoodLevel(20);
+        if (s.mode == Mode.UHC) { // no natural regeneration, apples and heads only
+            p.getHungerManager().setFoodLevel(17);
+            p.getHungerManager().setSaturationLevel(0);
+        } else p.getHungerManager().setFoodLevel(20);
         refill(p, s);
         if (s.lived % 5 == 0) for (ItemEntity item : w.getEntitiesByClass(ItemEntity.class, box(s), e -> true)) item.discard();
 
@@ -1460,7 +1469,9 @@ public final class Practice {
             if (skip || s.layout == 0) {
                 s.layout = 0;
                 collectLoose(p);
-                saveLayout(p, s);
+                String file = Kits.name(s.mode, s.variant);
+                if (file != null) saveKitOrder(p, s, file);
+                else saveLayout(p, s);
                 p.closeHandledScreen();
                 sound(p, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.5f);
                 bar(p, "Layout saved - go!", Formatting.GREEN);
@@ -1473,7 +1484,7 @@ public final class Practice {
             }
         } else if (s.resetIn > 0) {
             if (--s.resetIn == 0) {
-                saveLayout(p, s);
+                if (Kits.name(s.mode, s.variant) == null) saveLayout(p, s);
                 resetRound(p, w, s);
             }
         } else if (!s.done) {
@@ -1526,7 +1537,7 @@ public final class Practice {
         if (s.mode.limit() > 0) { timedRound(p, w, s); return; }
         if (s.mode == Mode.LUNGEMACE && s.running) {
             s.groundTicks = p.isOnGround() ? s.groundTicks + 1 : 0;
-            if (s.groundTicks > 30) miss(p, s, "Too slow");
+            if (s.groundTicks > 120) miss(p, s, "Too slow");
         }
 
         if (s.mode == Mode.MLG && s.running) {
@@ -1674,7 +1685,7 @@ public final class Practice {
         if (bot == null) return;
         if (s.mode.duel()) {
             s.brain.tick(w, s);
-        } else if (s.mode == Mode.SWORD || s.mode == Mode.RUSH) {
+        } else if (s.mode == Mode.SWORD || s.mode == Mode.RUSH || s.mode == Mode.STUNWEB) {
             // real knockback; only brought back if it is knocked off or too far away
             Vec3d at = new Vec3d(bot.getX(), bot.getY(), bot.getZ());
             if (at.y < FLOOR - 2 || at.squaredDistanceTo(s.anchor) > 19 * 19) placeBot(s);
@@ -1696,7 +1707,7 @@ public final class Practice {
             placeBot(s);
         }
 
-        PlayerEntity near = w.getClosestPlayer(bot, 128);
+        PlayerEntity near = s.mode.duel() && !s.npc() ? null : w.getClosestPlayer(bot, 128);
         if (near != null) {
             double x = near.getX() - bot.getX(), z = near.getZ() - bot.getZ();
             double y = near.getEyeY() - bot.getEyeY();
@@ -1713,7 +1724,6 @@ public final class Practice {
         if (s.resetIn > 0) return;
         s.losses++;
         s.streak = 0;
-        s.brain.celebrate(s);
         bar(p, "Round lost   You " + s.wins + " - " + s.losses + " Bot", Formatting.RED);
         sound(p, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f);
         s.resetIn = 40;
