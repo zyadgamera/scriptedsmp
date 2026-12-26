@@ -1,0 +1,60 @@
+[04:36:00] [Server thread/INFO] (Minecraft) Saving worlds
+[04:36:01] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[04:36:01] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[04:36:01] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[04:36:01] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (New World): All chunks are saved
+[04:36:01] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[04:36:01] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[04:36:01] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage: All dimensions are saved
+[04:36:01] [Test thread/INFO] (Minecraft) [STDOUT]: PTEST world closed cleanly
+[04:36:02] [Render thread/INFO] (Minecraft) Loaded 1470 recipes
+[04:36:02] [Render thread/INFO] (Minecraft) Loaded 1584 advancements
+[04:36:02] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.MessageScreen@33b3840c
+[04:36:02] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 65 new biomes in 653.0 μs
+[04:36:02] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11
+[04:36:02] [Server thread/INFO] (Minecraft) Generating keypair
+[04:36:03] [Server thread/INFO] (Minecraft) Loading 64 persistent chunks...
+[04:36:03] [Server thread/INFO] (Minecraft) Preparing spawn area: 8%
+[04:36:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@3969ef57
+[04:36:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@3969ef57
+[04:36:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@3969ef57
+[04:36:03] [Server thread/INFO] (Minecraft) Loading 0 chunks for player spawn...
+[04:36:03] [Server thread/INFO] (Minecraft) Time elapsed: 328 ms
+[04:36:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@3969ef57
+[04:36:03] [Server thread/INFO] (Minecraft) Player0[local:E:6cc0262a] logged in with entity id 11761 at (3000000.5, 230.53584062504456, 2999994.5)
+[04:36:03] [Server thread/INFO] (Minecraft) Player0 joined the game
+[04:36:03] [Server thread/INFO] (Minecraft) Changing view distance to 8, from 10
+[04:36:03] [Server thread/INFO] (Minecraft) Changing simulation distance to 12, from 0
+[04:36:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@3969ef57
+[04:36:03] [Render thread/INFO] (Minecraft) Loaded 23 advancements
+[04:36:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: null
+[04:36:06] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST after rejoin (expect own stuff back) | pos=-4.5,-60.0,5.5 held=minecraft:diamond glide=false ground=true | nosession items=2 slot0=7 minecraft:diamond mode=SURVIVAL
+[04:36:06] [Server thread/INFO] (Minecraft) Player0 lost connection: Disconnected
+[04:36:06] [Server thread/INFO] (Minecraft) Player0 left the game
+[04:36:06] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[04:36:07] [Server thread/INFO] (Minecraft) Stopping server
+[04:36:07] [Server thread/INFO] (Minecraft) Saving players
+[04:36:07] [Server thread/INFO] (Minecraft) Saving worlds
+[04:36:07] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[04:36:07] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[04:36:07] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[04:36:07] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (New World): All chunks are saved
+[04:36:07] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[04:36:07] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[04:36:07] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage: All dimensions are saved
+[04:36:07] [Render thread/ERROR] (Minecraft) ########## GL ERROR ##########
+[04:36:07] [Render thread/ERROR] (Minecraft) @ Render
+[04:36:07] [Render thread/ERROR] (Minecraft) 65547: X11: Standard cursor shape unavailable
+[04:36:07] [Render thread/INFO] (Minecraft) Stopping!
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798259544749.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/scriptedsmp/scriptedsmp/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.2.0/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 3m 50s
+11 actionable tasks: 10 executed, 1 up-to-date

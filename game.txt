@@ -1,0 +1,90 @@
+[04:33:42] [Render thread/ERROR] (Minecraft) Illegal option value 0 for Anisotropic Filtering
+[04:33:47] [Download-2/INFO] (Minecraft) Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC
+[04:33:48] [Render thread/ERROR] (Minecraft) Error while loading the narrator
+com.mojang.text2speech.Narrator$InitializeException: Failed to load library flite
+Caused by: java.lang.UnsatisfiedLinkError: Unable to load library 'flite':
+	Suppressed: java.io.IOException: Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/scriptedsmp/scriptedsmp/build/classes/java/gametest:/home/runner/work/scriptedsmp/scriptedsmp/build/resources/gametest:/home/runner/.gradle/caches/fabric-loom/1.21.11/net.fabricmc.yarn.1_21_11.1.21.11+build.3-v2/mappings.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm/9.9/c29635c8a7afa03d74b33c1884df8abb2b3f3dcc/asm-9.9.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-analysis/9.9/bf4fa6e66638851c1cd22c2caea0c3ee5d5f437/asm-analysis-9.
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+[04:33:51] [Render thread/ERROR] (Minecraft) Error starting SoundSystem. Turning off sounds & music
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+java.lang.IllegalStateException: Failed to open OpenAL device
+[04:33:52] [IO-Worker-1/INFO] (Minecraft) Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC
+[04:34:05] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST before | pos=-4.5,-60.0,5.5 held=minecraft:diamond glide=false ground=true | nosession items=2 slot0=7 minecraft:diamond mode=SURVIVAL
+[04:34:05] [Test thread/INFO] (Minecraft) [STDOUT]: PTEST ==== kits
+[04:34:05] [Render thread/INFO] (Minecraft) [System] [CHAT] Player0 has made the advancement [Diamonds!]
+[04:34:06] [Render thread/INFO] (Minecraft) [System] [CHAT] Sword  -  F resets  [Menu] [Stop]
+[04:34:11] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST swordpvp  map=quarry items=6 off=minecraft:air hp=20.0 bot=-0.3,-6.7
+[04:34:11] [Render thread/INFO] (Minecraft) [System] [CHAT] SMP  -  F resets  [Menu] [Stop]
+[04:34:17] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST smp netherite map=desert items=41 off=minecraft:shield hp=20.0 bot=0.2,-7.8
+[04:34:17] [Render thread/INFO] (Minecraft) [System] [CHAT] SMP  -  F resets  [Menu] [Stop]
+[04:34:22] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST smp diamond map=meadow items=41 off=minecraft:shield hp=18.378067 bot=1.8,-4.4
+[04:34:22] [Render thread/INFO] (Minecraft) [System] [CHAT] SMP  -  F resets  [Menu] [Stop]
+[04:34:27] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST smp money map=desert items=41 off=minecraft:shield hp=17.878063 bot=0.3,-8.1
+[04:34:27] [Render thread/INFO] (Minecraft) [System] [CHAT] Axe  -  F resets  [Menu] [Stop]
+[04:34:32] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST axe  map=forest items=10 off=minecraft:shield hp=7.11952 bot=-0.2,-7.2
+[04:34:32] [Render thread/INFO] (Minecraft) [System] [CHAT] Neth Pot  -  F resets  [Menu] [Stop]
+[04:34:36] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST nethpot  map=bigfield items=41 off=minecraft:golden_apple hp=18.71068 bot=0.8,-3.8
+[04:34:37] [Render thread/INFO] (Minecraft) [System] [CHAT] Pot  -  F resets  [Menu] [Stop]
+[04:34:41] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST potpvp  map=mesa items=41 off=minecraft:cooked_beef hp=15.817099 bot=2.5,-7.9
+[04:34:41] [Render thread/INFO] (Minecraft) [System] [CHAT] Spear Mace  -  F resets  [Menu] [Stop]
+[04:34:46] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST spearpvp  map=forest items=41 off=minecraft:totem_of_undying hp=16.13204 bot=-1.3,-6.1
+[04:34:46] [Render thread/INFO] (Minecraft) [System] [CHAT] UHC  -  F resets  [Menu] [Stop]
+[04:34:50] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST uhc  map=meadow items=22 off=minecraft:shield hp=18.5909 bot=1.0,-5.6
+[04:34:51] [Render thread/INFO] (Minecraft) [System] [CHAT] Cart PvP  -  F resets  [Menu] [Stop]
+[04:34:55] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST cartpvp  map=quarry items=41 off=minecraft:totem_of_undying hp=18.137648 bot=-1.1,-6.2
+[04:34:55] [Render thread/INFO] (Minecraft) [System] [CHAT] Stun Web  -  F resets  [Menu] [Stop]
+[04:34:57] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST stunweb  map=snowfield items=6 off=minecraft:air hp=20.0 bot=0.5,0.5
+[04:34:57] [Render thread/INFO] (Minecraft) [System] [CHAT] Stun Slam  -  F resets  [Menu] [Stop]
+[04:34:59] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST stunslam wind map=meadow items=7 off=minecraft:air hp=20.0 bot=0.5,0.5
+[04:34:59] [Render thread/INFO] (Minecraft) [System] [CHAT] Lunge Mace  -  F resets  [Menu] [Stop]
+[04:35:02] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST lungemace  map=classic items=7 off=minecraft:air hp=20.0 bot=0.5,0.5
+[04:35:02] [Render thread/INFO] (Minecraft) [System] [CHAT] Lunge Race  -  F resets  [Menu] [Stop]
+[04:35:05] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST lungerace uturn map=classic items=5 off=minecraft:air hp=20.0 nobot
+[04:35:06] [Render thread/INFO] (Minecraft) [System] [CHAT] MLG  -  F resets  [Menu] [Stop]
+[04:35:09] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST mlg random map=classic items=5 off=minecraft:air hp=20.0 nobot
+[04:35:09] [Render thread/INFO] (Minecraft) [System] [CHAT] Totem Swap  -  F resets  [Menu] [Stop]
+[04:35:11] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST totem  map=classic items=32 off=minecraft:totem_of_undying hp=20.0 nobot
+[04:35:11] [Render thread/INFO] (Minecraft) [System] [CHAT] Pearl Aim  -  F resets  [Menu] [Stop]
+[04:35:13] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST pearl  map=classic items=5 off=minecraft:air hp=20.0 nobot
+[04:35:13] [Render thread/INFO] (Minecraft) [System] [CHAT] Hit Rush  -  F resets  [Menu] [Stop]
+[04:35:16] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST rush  map=mesa items=5 off=minecraft:air hp=20.0 bot=0.5,0.5
+[04:35:16] [Render thread/INFO] (Minecraft) [System] [CHAT] Sword Combo  -  F resets  [Menu] [Stop]
+[04:35:18] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST sword netherite map=snowfield items=5 off=minecraft:air hp=20.0 bot=0.5,0.5
+[04:35:18] [Render thread/INFO] (Minecraft) [System] [CHAT] SMP  -  F resets  [Menu] [Stop]
+[04:35:26] [Test thread/INFO] (Minecraft) [STDOUT]: PTEST ==== stepblock
+[04:35:26] [Render thread/INFO] (Minecraft) [System] [CHAT] [Player0: 1 player(s) added to Step Block]
+[04:35:26] [Render thread/INFO] (Minecraft) [System] [CHAT] [Player0: Step Block is starting with 1 player(s)]
+[04:35:31] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST column before=4 y=-60.0
+[04:35:37] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t0 column=4 y=-60 gm=ADVENTURE
+[04:35:38] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t2 column=4 y=-60 gm=ADVENTURE
+[04:35:39] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t4 column=4 y=-60 gm=ADVENTURE
+[04:35:40] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t6 column=4 y=-60 gm=ADVENTURE
+[04:35:41] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t8 column=4 y=-60 gm=ADVENTURE
+[04:35:42] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t10 column=4 y=-60 gm=ADVENTURE
+[04:35:43] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t12 column=4 y=-60 gm=ADVENTURE
+[04:35:44] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t14 column=2 y=-60 gm=SURVIVAL
+[04:35:45] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t16 column=2 y=-60 gm=SURVIVAL
+[04:35:46] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t18 column=2 y=-60 gm=SURVIVAL
+[04:35:47] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t20 column=2 y=-60 gm=SURVIVAL
+[04:35:49] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t22 column=2 y=-60 gm=SURVIVAL
+[04:35:50] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t24 column=4 y=-60 gm=SURVIVAL
+[04:35:51] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t26 column=4 y=-60 gm=SURVIVAL
+[04:35:52] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t28 column=4 y=-60 gm=SURVIVAL
+[04:35:53] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t30 column=4 y=-60 gm=SURVIVAL
+[04:35:54] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t32 column=4 y=-60 gm=SURVIVAL
+[04:35:55] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t34 column=4 y=-60 gm=SURVIVAL
+[04:35:56] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t36 column=4 y=-60 gm=ADVENTURE
+[04:35:57] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST t38 column=4 y=-60 gm=ADVENTURE
+[04:36:00] [Render thread/INFO] (Minecraft) [System] [CHAT] Sword Combo  -  F resets  [Menu] [Stop]
+[04:36:01] [Test thread/INFO] (Minecraft) [STDOUT]: PTEST world closed cleanly
+[04:36:06] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST after rejoin (expect own stuff back) | pos=-4.5,-60.0,5.5 held=minecraft:diamond glide=false ground=true | nosession items=2 slot0=7 minecraft:diamond mode=SURVIVAL
+[04:36:07] [Render thread/ERROR] (Minecraft) ########## GL ERROR ##########
+[04:36:07] [Render thread/ERROR] (Minecraft) @ Render
+[04:36:07] [Render thread/ERROR] (Minecraft) 65547: X11: Standard cursor shape unavailable
+BUILD SUCCESSFUL in 3m 50s
