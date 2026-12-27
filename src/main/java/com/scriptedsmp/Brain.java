@@ -107,7 +107,7 @@ final class Brain {
     private int critCool, high, combo, comboAt, backOff;
     private BlockPos water, lava, rail, base, goal;
     private BlockPos selfWeb, mining;
-    private int counterWait, mineTime, defuseWait, throwCool;
+    private int lastBuilt = -100, counterWait, mineTime, defuseWait, throwCool;
     private boolean countered, wantCounter, anchor;
     private TntMinecartEntity spotted;
     private TntMinecartEntity cart;
@@ -172,6 +172,7 @@ final class Brain {
         pillar = null;
         selfWeb = mining = null;
         counterWait = mineTime = defuseWait = 0;
+        lastBuilt = -100;
         throwCool = 100;
         countered = wantCounter = anchor = false;
         spotted = null;
@@ -1069,8 +1070,9 @@ final class Brain {
         if (base == null) {
             // only after you have clearly been up there for a while
             int[] patience = {80, 36, 14, 5};
-            if (state != State.FIGHT || blocks == 0 || !allowed(s, "botbuild") || !bot.isOnGround() || high < patience[Math.max(0, Math.min(3, s.diff))]
-                || up < 2.8 || flat > 6 || time - lastHit < 8) return false;
+            boolean tower = time - lastBuilt < 30; // already going up: finish the job
+            if (state != State.FIGHT || blocks == 0 || !allowed(s, "botbuild") || !bot.isOnGround()
+                || !tower && high < patience[Math.max(0, Math.min(3, s.diff))] || up < (tower ? 1.2 : 2.8) || flat > 6 || time - lastHit < 8) return false;
             base = bot.getBlockPos();
             jump(bot, s);
         }
@@ -1082,6 +1084,7 @@ final class Brain {
             blocks--;
             place(w, s, base, Blocks.OAK_PLANKS, "oak_planks", SoundEvents.BLOCK_WOOD_PLACE);
             base = null;
+            lastBuilt = time;
         } else if (bot.isOnGround() && v.y <= 0 && bot.getY() < base.getY() + 0.5) {
             base = null; // knocked off it, or no room to jump
         }
