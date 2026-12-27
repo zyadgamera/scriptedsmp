@@ -298,7 +298,7 @@ final class Arenas {
                 for (int x = -9; x <= -2; x++) box(w, s, side, x, 7, 14, Blocks.DARK_OAK_PLANKS);
             }
             default -> { // tall towers for elytra fights
-                int[][] at = {{20, 18, 22}, {-34, 30, 30}, {40, 44, 16}, {-14, 46, 24}, {44, 6, 34}};
+                int[][] at = {{20, 18, 22}, {-34, 30, 30}, {34, 36, 16}, {-14, 46, 24}, {44, 6, 34}};
                 for (int[] p : at) {
                     for (int y = 1; y <= p[2]; y++) for (int ax = 0; ax < 3; ax++) for (int az = 0; az < 3; az++) {
                         if (ax != 1 || az != 1) box(w, s, side, p[0] + ax, y, p[1] + az, y % 6 == 0 ? Blocks.CHISELED_STONE_BRICKS : Blocks.STONE_BRICKS);
