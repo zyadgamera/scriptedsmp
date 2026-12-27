@@ -17,13 +17,26 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.component.type.ItemEnchantmentsComponent;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.util.Unit;
+
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** The kit builder: pick armour and items in a chest menu, then fight the bot or a friend with it. */
+/** The kit builder: nine saved kits, presets, VexBot kits and an item editor, all in chest menus. */
 final class CustomKit {
     private static final String[] CATEGORIES = {"Weapons", "Potions", "Utility", "Blocks", "Food & totems"};
     private static final String[] ICONS = {"netherite_sword", "splash_potion", "wind_charge", "obsidian", "golden_apple"};
@@ -114,7 +127,23 @@ final class CustomKit {
     }
 
     // ------------------------------------------------------------------ saving
-    private static NbtCompound read(UUID id) { return Practice.readData("customkit", id); }
+    private static NbtCompound root(UUID id) {
+        NbtCompound data = Practice.readData("customkit", id);
+        // kits saved before there were nine of them
+        if (data.contains("items") && !data.contains("kits")) {
+            NbtCompound kits = new NbtCompound();
+            NbtCompound first = data.copy();
+            kits.put("k0", first);
+            NbtCompound out = new NbtCompound();
+            out.put("kits", kits);
+            return out;
+        }
+        return data;
+    }
+
+    private static int active(UUID id) { return Math.max(0, Math.min(8, root(id).getInt("active", 0))); }
+
+    private static NbtCompound slotData(UUID id, int n) { return root(id).getCompoundOrEmpty("kits").getCompoundOrEmpty("k" + n); }
 
     private static Map<Integer, ItemStack> stacks(ServerWorld w, NbtCompound data) {
         var ops = w.getRegistryManager().getOps(NbtOps.INSTANCE);
@@ -128,63 +157,100 @@ final class CustomKit {
         return out;
     }
 
-    private static void store(ServerWorld w, UUID id, NbtCompound data, Map<Integer, ItemStack> items) {
+    private static void save(ServerWorld w, UUID id, int n, String name, Map<Integer, ItemStack> items) {
         var ops = w.getRegistryManager().getOps(NbtOps.INSTANCE);
         NbtList list = new NbtList();
         items.forEach((slot, stack) -> {
+            if (stack.isEmpty()) return;
             NbtCompound e = new NbtCompound();
             e.putInt("slot", slot);
-            e.put("item", ItemStack.CODEC.encodeStart(ops, stack).getOrThrow());
-            list.add(e);
+            ItemStack.CODEC.encodeStart(ops, stack).result().ifPresent(item -> { e.put("item", item); list.add(e); });
         });
-        data.put("items", list);
+        NbtCompound kit = new NbtCompound();
+        kit.putString("name", name);
+        kit.put("items", list);
+        kit.putBoolean("v2", true);
+        NbtCompound data = root(id);
+        NbtCompound kits = data.getCompoundOrEmpty("kits");
+        kits.put("k" + n, kit);
+        data.put("kits", kits);
+        data.putInt("active", n);
         Practice.writeData("customkit", id, data);
     }
 
-    /** items plus the chosen armour, all of it maxed */
-    static Map<Integer, ItemStack> items(ServerWorld w, UUID owner) {
-        NbtCompound data = owner == null ? new NbtCompound() : read(owner);
-        Map<Integer, ItemStack> out = stacks(w, data);
-        if (out.isEmpty()) out.put(0, it(w, "netherite_sword", "sharpness", 5, "unbreaking", 3, "mending", 1));
-        String tier = data.getString("tier", "netherite") + "_";
+    private static String nameOf(UUID id, int n) { return slotData(id, n).getString("name", "Kit " + (n + 1)); }
+
+    private static Map<Integer, ItemStack> maxedArmour(ServerWorld w, String tier, String prot) {
+        Map<Integer, ItemStack> out = new LinkedHashMap<>();
         String[] pieces = {"boots", "leggings", "chestplate", "helmet"};
         for (int i = 0; i < 4; i++) {
-            String prot = data.getBoolean("blast" + i, false) ? "blast_protection" : "protection";
-            ItemStack stack = i == 2 && data.getBoolean("elytra", false)
-                ? Practice.gear(w, "elytra", 1, "unbreaking", 3, "mending", 1)
-                : i == 0 ? Practice.gear(w, tier + pieces[i], 1, prot, 4, "unbreaking", 3, "mending", 1, "feather_falling", 4, "depth_strider", 3)
-                : Practice.gear(w, tier + pieces[i], 1, prot, 4, "unbreaking", 3, "mending", 1);
-            out.put(36 + i, stack);
+            out.put(36 + i, i == 0
+                ? Practice.gear(w, tier + "_" + pieces[i], 1, prot, 4, "unbreaking", 3, "mending", 1, "feather_falling", 4, "depth_strider", 3)
+                : Practice.gear(w, tier + "_" + pieces[i], 1, prot, 4, "unbreaking", 3, "mending", 1));
         }
         return out;
     }
 
-    // ------------------------------------------------------------------ the menus
-    static void open(ServerPlayerEntity p) {
-        ServerWorld w = p.getEntityWorld().getServer().getOverworld();
-        NbtCompound data = read(p.getUuid());
-        Map<Integer, ItemStack> own = stacks(w, data);
+    /** the chosen kit: exactly what you put in it */
+    static Map<Integer, ItemStack> items(ServerWorld w, UUID owner) {
+        if (owner == null) return starter(w);
+        NbtCompound data = slotData(owner, active(owner));
+        Map<Integer, ItemStack> out = stacks(w, data);
+        if (data.contains("items") && !data.getBoolean("v2", false)) maxedArmour(w, data.getString("tier", "netherite"), "protection").forEach(out::put);
+        return out.isEmpty() ? starter(w) : out;
+    }
+
+    private static Map<Integer, ItemStack> starter(ServerWorld w) {
+        Map<Integer, ItemStack> out = maxedArmour(w, "netherite", "protection");
+        out.put(0, it(w, "netherite_sword", "sharpness", 5, "unbreaking", 3, "mending", 1));
+        out.put(1, it(w, "golden_apple"));
+        return out;
+    }
+
+    private static ServerWorld world(ServerPlayerEntity p) { return p.getEntityWorld().getServer().getOverworld(); }
+
+    private static void put(ServerPlayerEntity p, Map<Integer, ItemStack> items) {
+        int n = active(p.getUuid());
+        save(world(p), p.getUuid(), n, nameOf(p.getUuid(), n), items);
+    }
+
+    // ------------------------------------------------------------------ the main page
+    static void open(ServerPlayerEntity p) { main(p, -1); }
+
+    private static void main(ServerPlayerEntity p, int moving) {
+        ServerWorld w = world(p);
+        Map<Integer, ItemStack> own = items(w, p.getUuid());
         ChestMenu.Page page = new ChestMenu.Page();
-        for (int slot = 0; slot < 36; slot++) {
-            ItemStack stack = own.get(slot);
-            if (stack == null) continue;
+        for (int slot = 0; slot <= 40; slot++) {
             int at = slot;
-            page.put(slot, stack, () -> { own.remove(at); store(w, p.getUuid(), data, own); open(p); });
+            ItemStack stack = own.get(slot);
+            Runnable swap = () -> {
+                ItemStack a = own.remove(moving), b = own.remove(at);
+                if (a != null) own.put(at, a);
+                if (b != null) own.put(moving, b);
+                put(p, own);
+                main(p, -1);
+            };
+            if (stack != null) page.put(slot, stack, moving >= 0 ? swap : () -> edit(p, at));
+            else {
+                String label = slot == 40 ? "Offhand" : slot >= 36 ? new String[]{"Boots", "Leggings", "Chestplate", "Helmet"}[slot - 36] : "Empty";
+                page.add(slot, moving >= 0 ? "lime_stained_glass_pane" : "light_gray_stained_glass_pane", label, moving >= 0 ? "Move it here" : "Click to add an item",
+                    false, moving >= 0 ? swap : () -> categories(p, at));
+            }
+            if (stack != null) page.alt(slot, () -> main(p, at));
         }
-        if (own.containsKey(40)) page.put(40, own.get(40), () -> { own.remove(40); store(w, p.getUuid(), data, own); open(p); });
-        else page.add(40, "light_gray_stained_glass_pane", "Offhand (empty)", "Pick a shield or totem", false, null);
-        Map<Integer, ItemStack> all = items(w, p.getUuid());
-        for (int i = 0; i < 4; i++) page.put(36 + i, all.get(36 + i), () -> armour(p));
-        page.add(44, "netherite_chestplate", "Armour", "Netherite or diamond, Prot or Blast Prot", true, () -> armour(p));
-        for (int i = 0; i < CATEGORIES.length; i++) {
-            int c = i;
-            page.add(45 + i, ICONS[i], CATEGORIES[i], "Click to add items", false, () -> browse(p, c, 0));
-        }
-        page.add(50, "lava_bucket", "Clear all", "", false, () -> { own.clear(); store(w, p.getUuid(), data, own); open(p); });
+        page.add(41, "book", "Left click: edit", "Right click: move it", false, null);
+        page.add(43, "writable_book", "My kits", "Now: " + nameOf(p.getUuid(), active(p.getUuid())), false, () -> kits(p));
+        page.add(45, "arrow", "Back", "", false, () -> ChestMenu.practice(p));
+        page.add(46, "chest", "Add items", "Everything usable in PvP", false, () -> categories(p, -1));
+        page.add(47, "bookshelf", "Presets", "Start from an existing kit", true, () -> presets(p, 0));
+        page.add(48, "enchanted_book", "VexBot kits", "Every kit in your vexbot_kits folder", true, () -> vexbot(p, 0));
+        page.add(49, "netherite_chestplate", "Maxed armour", "Netherite or diamond, Prot or Blast Prot", false, () -> armour(p));
+        page.add(50, "lava_bucket", "Clear all", "", false, () -> { put(p, new LinkedHashMap<>(maxedArmour(w, "netherite", "protection"))); main(p, -1); });
         page.add(51, "lime_wool", "Fight bot: Normal", "", false, () -> fight(p, 1));
         page.add(52, "red_wool", "Fight bot: Hard", "", false, () -> fight(p, 2));
         page.add(53, "black_wool", "Fight bot: GOD", "Friends: /duel <name> custom", true, () -> fight(p, 3));
-        page.show(p, "Your kit - click an item to remove it");
+        page.show(p, moving >= 0 ? "Click where to move it" : "Your kit: " + nameOf(p.getUuid(), active(p.getUuid())));
     }
 
     private static void fight(ServerPlayerEntity p, int diff) {
@@ -192,53 +258,225 @@ final class CustomKit {
         Practice.pick(p, "kit", "custom", "" + diff);
     }
 
-    private static void browse(ServerPlayerEntity p, int category, int pageNo) {
-        ServerWorld w = p.getEntityWorld().getServer().getOverworld();
+    private static void kits(ServerPlayerEntity p) {
+        ChestMenu.Page page = new ChestMenu.Page();
+        int now = active(p.getUuid());
+        for (int i = 0; i < 9; i++) {
+            int n = i;
+            page.add(18 + i, i == now ? "ender_chest" : "chest", nameOf(p.getUuid(), i), i == now ? "In use" : "Click to use it", i == now, () -> {
+                NbtCompound data = root(p.getUuid());
+                data.putInt("active", n);
+                Practice.writeData("customkit", p.getUuid(), data);
+                main(p, -1);
+            });
+        }
+        page.add(45, "arrow", "Back", "", false, () -> main(p, -1));
+        page.show(p, "My kits (new ones start empty)");
+    }
+
+    private static void categories(ServerPlayerEntity p, int into) {
+        ChestMenu.Page page = new ChestMenu.Page();
+        for (int i = 0; i < CATEGORIES.length; i++) {
+            int c = i;
+            page.add(20 + i, ICONS[i], CATEGORIES[i], "", false, () -> browse(p, c, 0, into));
+        }
+        page.add(45, "arrow", "Back", "", false, () -> main(p, -1));
+        page.show(p, "Add an item");
+    }
+
+    private static void browse(ServerPlayerEntity p, int category, int pageNo, int into) {
+        ServerWorld w = world(p);
         List<ItemStack> list = catalogue(w, category);
         ChestMenu.Page page = new ChestMenu.Page();
         for (int i = 0; i < 45 && i + pageNo * 45 < list.size(); i++) {
             ItemStack stack = list.get(i + pageNo * 45);
             page.put(i, stack, () -> {
-                NbtCompound data = read(p.getUuid());
-                Map<Integer, ItemStack> own = stacks(w, data);
-                int slot = 0;
-                boolean offhand = (stack.isOf(Items.SHIELD) || stack.isOf(Items.TOTEM_OF_UNDYING)) && !own.containsKey(40);
-                while (slot < 36 && own.containsKey(slot)) slot++;
-                if (!offhand && slot >= 36) {
-                    Practice.bar(p, "Your inventory is full", Formatting.RED);
-                    return;
-                }
-                own.put(offhand ? 40 : slot, stack.copy());
-                store(w, p.getUuid(), data, own);
-                Practice.bar(p, "Added " + stack.getName().getString() + "  (" + own.size() + " stacks)", Formatting.GREEN);
+                Map<Integer, ItemStack> own = items(w, p.getUuid());
+                int slot = into;
+                for (int s = 0; slot < 0 && s < 36; s++) if (!own.containsKey(s)) slot = s;
+                if (slot < 0) return;
+                own.put(slot, stack.copy());
+                put(p, own);
+                if (into >= 0) main(p, -1);
+                else Practice.sound(p, net.minecraft.sound.SoundEvents.ENTITY_ITEM_PICKUP, 1.2f);
             });
         }
-        page.add(45, "arrow", "Back to your kit", "", false, () -> open(p));
-        if (pageNo > 0) page.add(48, "paper", "Previous page", "", false, () -> browse(p, category, pageNo - 1));
-        if ((pageNo + 1) * 45 < list.size()) page.add(50, "paper", "Next page", "", false, () -> browse(p, category, pageNo + 1));
+        page.add(45, "arrow", "Back to your kit", "", false, () -> main(p, -1));
+        if (pageNo > 0) page.add(48, "paper", "Previous page", "", false, () -> browse(p, category, pageNo - 1, into));
+        if ((pageNo + 1) * 45 < list.size()) page.add(50, "paper", "Next page", "", false, () -> browse(p, category, pageNo + 1, into));
         page.show(p, CATEGORIES[category] + " - click to add");
     }
 
-    private static void armour(ServerPlayerEntity p) {
-        NbtCompound data = read(p.getUuid());
+    // ------------------------------------------------------------------ one item
+    private static void edit(ServerPlayerEntity p, int slot) {
+        ServerWorld w = world(p);
+        Map<Integer, ItemStack> own = items(w, p.getUuid());
+        ItemStack stack = own.get(slot);
+        if (stack == null) { main(p, -1); return; }
         ChestMenu.Page page = new ChestMenu.Page();
-        Runnable save = () -> { Practice.writeData("customkit", p.getUuid(), data); armour(p); };
-        String tier = data.getString("tier", "netherite");
-        for (int i = 0; i < 2; i++) {
-            String t = i == 0 ? "netherite" : "diamond";
-            page.add(3 + i * 2, t + "_chestplate", "Material: " + t, "", t.equals(tier), () -> { data.putString("tier", t); save.run(); });
+        page.put(4, stack, null);
+        Runnable saved = () -> { put(p, own); edit(p, slot); };
+        ItemEnchantmentsComponent now = EnchantmentHelper.getEnchantments(stack);
+        int at = 9;
+        for (var entry : w.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT).streamEntries().toList()) {
+            if (at >= 36) break;
+            int level = now.getLevel(entry);
+            if (level == 0 && !entry.value().isAcceptableItem(stack)) continue;
+            Runnable up = () -> { level(stack, entry, level + 1); saved.run(); };
+            page.add(at, level > 0 ? "enchanted_book" : "book", Enchantment.getName(entry, Math.max(1, level)).getString() + (level == 0 ? "  (off)" : ""),
+                "Left +1, right -1", level > 0, up);
+            page.alt(at, () -> { level(stack, entry, level - 1); saved.run(); });
+            at++;
         }
-        String[] pieces = {"helmet", "chestplate", "leggings", "boots"};
+        int[] steps = {-16, -1, 1, 16};
         for (int i = 0; i < 4; i++) {
-            int armourSlot = 3 - i; // saved feet-first
-            boolean blast = data.getBoolean("blast" + armourSlot, false);
-            page.add(19 + i * 2, tier + "_" + pieces[i], pieces[i] + ": " + (blast ? "Blast Protection 4" : "Protection 4"),
-                "Click to switch", blast, () -> { data.putBoolean("blast" + armourSlot, !blast); save.run(); });
+            int step = steps[i];
+            page.add(36 + i, step < 0 ? "red_dye" : "lime_dye", "Amount " + (step > 0 ? "+" : "") + step, "Now " + stack.getCount() + " (up to 99)", false, () -> {
+                int count = Math.max(1, Math.min(99, stack.getCount() + step));
+                if (!stack.isDamageable()) {
+                    if (count > stack.getMaxCount()) stack.set(DataComponentTypes.MAX_STACK_SIZE, count);
+                    stack.setCount(count);
+                }
+                saved.run();
+            });
         }
-        boolean wings = data.getBoolean("elytra", false);
-        page.add(31, "elytra", wings ? "Elytra: ON" : "Elytra: OFF", "Wear it instead of the chestplate", wings,
-            () -> { data.putBoolean("elytra", !wings); save.run(); });
-        page.add(45, "arrow", "Back to your kit", "", false, () -> open(p));
-        page.show(p, "Armour - Unb 3, Mending, Feather Falling 4");
+        if (stack.isDamageable() || stack.contains(DataComponentTypes.UNBREAKABLE)) {
+            int[] percent = {100, 75, 50, 25, 10};
+            for (int i = 0; i < percent.length; i++) {
+                int left = percent[i];
+                page.add(41 + i, "anvil", "Durability " + left + "%", "", false, () -> {
+                    stack.remove(DataComponentTypes.UNBREAKABLE);
+                    stack.setDamage(stack.getMaxDamage() * (100 - left) / 100);
+                    saved.run();
+                });
+            }
+            page.add(46, "bedrock", "Unbreakable", "", stack.contains(DataComponentTypes.UNBREAKABLE), () -> {
+                stack.set(DataComponentTypes.UNBREAKABLE, Unit.INSTANCE);
+                saved.run();
+            });
+        }
+        page.add(45, "arrow", "Back", "", false, () -> main(p, -1));
+        page.add(49, "chest", "Swap for another item", "", false, () -> categories(p, slot));
+        page.add(53, "barrier", "Remove", "", false, () -> { own.remove(slot); put(p, own); main(p, -1); });
+        page.show(p, "Edit item");
+    }
+
+    private static void level(ItemStack stack, RegistryEntry<Enchantment> enchantment, int level) {
+        EnchantmentHelper.apply(stack, builder -> builder.set(enchantment, Math.max(0, Math.min(10, level))));
+    }
+
+    // ------------------------------------------------------------------ armour, presets, VexBot
+    private static void armour(ServerPlayerEntity p) {
+        ServerWorld w = world(p);
+        ChestMenu.Page page = new ChestMenu.Page();
+        int i = 0;
+        for (String tier : new String[]{"netherite", "diamond"}) {
+            for (String prot : new String[]{"protection", "blast_protection"}) {
+                page.add(19 + i++ * 2, tier + "_chestplate", tier + " " + prot.replace('_', ' ') + " IV", "Unbreaking 3, Mending", false, () -> {
+                    Map<Integer, ItemStack> own = items(w, p.getUuid());
+                    maxedArmour(w, tier, prot).forEach(own::put);
+                    put(p, own);
+                    main(p, -1);
+                });
+            }
+        }
+        page.add(45, "arrow", "Back", "", false, () -> main(p, -1));
+        page.show(p, "Maxed armour");
+    }
+
+    private static final String[][] PRESETS = {
+        {"swordpvp", "Sword", "diamond_sword"}, {"smp", "Netherite SMP", "netherite_sword"}, {"smp_diamond", "Diamond SMP", "diamond_sword"},
+        {"smp_nopearl", "Diamond SMP (no pearls)", "diamond_axe"}, {"smp_strength", "Strength SMP", "splash_potion"}, {"smp_money", "Money SMP", "gold_ingot"},
+        {"axe", "Axe", "netherite_axe"}, {"nethpot", "Neth Pot", "splash_potion"}, {"potpvp", "Pot", "splash_potion"}, {"uhc", "UHC", "lava_bucket"},
+        {"spearpvp", "Spear Mace", "netherite_spear"}, {"macepvp", "Mace", "mace"}, {"elytra", "Elytra Mace", "elytra"}, {"cartpvp", "Cart", "tnt_minecart"},
+        {"crystal", "Crystal", "end_crystal"}, {"creeper", "Creeper", "creeper_spawn_egg"}, {"trident", "Trident", "trident"}, {"mole", "Mole", "diamond_pickaxe"},
+        {"kit_mace", "Mace Kit", "mace"}, {"kit_netherite", "Netherite Kit", "netherite_ingot"}, {"kit_diamond", "Diamond Kit", "diamond"},
+        {"kit_lifesteal", "Lifesteal", "nether_star"}, {"kit_macelifesteal", "Mace Lifesteal", "mace"}, {"kit_cartmace", "Cart Mace", "tnt_minecart"},
+        {"kit_mafia", "Mafia", "crossbow"}, {"kit_archer", "Archer", "bow"}, {"kit_donut", "DrDonut", "cake"}, {"kit_proelix", "Proelix", "totem_of_undying"},
+        {"kit_smpclassic", "SMP Classic", "iron_sword"}, {"kit_instacart", "Insta Cart", "rail"},
+    };
+
+    private static void presets(ServerPlayerEntity p, int pageNo) {
+        ChestMenu.Page page = new ChestMenu.Page();
+        for (int i = 0; i < PRESETS.length; i++) {
+            String[] preset = PRESETS[i];
+            page.add(i, preset[2], preset[1], "Copies it into this kit, then edit away", false, () -> {
+                int n = active(p.getUuid());
+                save(world(p), p.getUuid(), n, preset[1], Kits.load(world(p), preset[0], p.getUuid()));
+                main(p, -1);
+            });
+        }
+        page.add(45, "arrow", "Back", "", false, () -> main(p, -1));
+        page.show(p, "Presets");
+    }
+
+    /** where VexBot keeps kits: a folder next to mods, or in config */
+    static Path vexbotFolder() {
+        for (Path dir : new Path[]{FabricLoader.getInstance().getGameDir().resolve("vexbot_kits"),
+            FabricLoader.getInstance().getConfigDir().resolve("vexbot_kits")}) {
+            if (Files.isDirectory(dir)) return dir;
+        }
+        return null;
+    }
+
+    private static Map<Integer, ItemStack> file(ServerWorld w, Path file) {
+        Map<Integer, ItemStack> out = new LinkedHashMap<>();
+        try (Reader in = Files.newBufferedReader(file)) {
+            var ops = w.getRegistryManager().getOps(JsonOps.INSTANCE);
+            for (Map.Entry<String, JsonElement> e : JsonParser.parseReader(in).getAsJsonObject().entrySet()) {
+                if (!e.getKey().matches("\\d+")) continue;
+                ItemStack.CODEC.parse(ops, e.getValue()).result().ifPresent(stack -> out.put(Integer.parseInt(e.getKey()), stack));
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return out;
+    }
+
+    private static ItemStack icon(ServerWorld w, Path kit) {
+        Path file = kit.resolveSibling(kit.getFileName().toString().replace(".json", ".icon.json"));
+        if (Files.exists(file)) {
+            try (Reader in = Files.newBufferedReader(file)) {
+                var stack = ItemStack.CODEC.parse(w.getRegistryManager().getOps(JsonOps.INSTANCE), JsonParser.parseReader(in)).result();
+                if (stack.isPresent()) return stack.get();
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+        return new ItemStack(Items.CHEST);
+    }
+
+    private static void vexbot(ServerPlayerEntity p, int pageNo) {
+        ServerWorld w = world(p);
+        ChestMenu.Page page = new ChestMenu.Page();
+        Path dir = vexbotFolder();
+        List<Path> files = new ArrayList<>();
+        if (dir != null) {
+            try (var list = Files.list(dir)) {
+                list.filter(f -> f.toString().endsWith(".json") && !f.toString().endsWith(".icon.json")).sorted().forEach(files::add);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+        if (files.isEmpty()) {
+            page.add(22, "barrier", "No VexBot kits found",
+                (FabricLoader.getInstance().isModLoaded("vexbot") ? "VexBot is installed, but " : "") + "put .json kits in the vexbot_kits folder", false, null);
+        }
+        for (int i = 0; i < 45 && i + pageNo * 45 < files.size(); i++) {
+            Path f = files.get(i + pageNo * 45);
+            String name = f.getFileName().toString().replace(".json", "");
+            ItemStack shown = icon(w, f).copyWithCount(1);
+            shown.set(DataComponentTypes.CUSTOM_NAME, net.minecraft.text.Text.literal(name).styled(s -> s.withItalic(false)));
+            page.put(i, shown, () -> {
+                Map<Integer, ItemStack> kit = file(w, f);
+                if (kit.isEmpty()) return;
+                save(w, p.getUuid(), active(p.getUuid()), name, kit);
+                main(p, -1);
+            });
+        }
+        page.add(45, "arrow", "Back", "", false, () -> main(p, -1));
+        if (pageNo > 0) page.add(48, "paper", "Previous page", "", false, () -> vexbot(p, pageNo - 1));
+        if ((pageNo + 1) * 45 < files.size()) page.add(50, "paper", "Next page", "", false, () -> vexbot(p, pageNo + 1));
+        page.show(p, "VexBot kits (" + files.size() + ")");
     }
 }

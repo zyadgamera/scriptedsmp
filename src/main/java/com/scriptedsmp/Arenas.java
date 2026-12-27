@@ -38,9 +38,8 @@ final class Arenas {
             case CRYSTAL -> new Theme(Blocks.END_STONE_BRICKS, Blocks.END_STONE, Blocks.PURPUR_BLOCK, Blocks.PEARLESCENT_FROGLIGHT, Blocks.PURPUR_PILLAR);
             case ANCHOR -> new Theme(Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.POLISHED_BLACKSTONE, Blocks.GILDED_BLACKSTONE, Blocks.SHROOMLIGHT, Blocks.POLISHED_BASALT);
             case BOW -> new Theme(Blocks.MOSS_BLOCK, Blocks.GREEN_TERRACOTTA, Blocks.STRIPPED_OAK_LOG, Blocks.OCHRE_FROGLIGHT, Blocks.OAK_LOG);
-            case TOTEM, PEARL -> new Theme(Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.BLACKSTONE, Blocks.GILDED_BLACKSTONE, Blocks.SHROOMLIGHT, Blocks.POLISHED_BASALT);
             case SUMO, BOXING -> new Theme(Blocks.SMOOTH_QUARTZ, Blocks.RED_CONCRETE, Blocks.BLUE_CONCRETE, Blocks.SEA_LANTERN, Blocks.QUARTZ_PILLAR);
-            case DEFUSE, WEBOUT -> new Theme(Blocks.SMOOTH_STONE, Blocks.POLISHED_ANDESITE, Blocks.STONE_BRICKS, Blocks.SEA_LANTERN, Blocks.STONE_BRICKS);
+            case DEFUSE -> new Theme(Blocks.SMOOTH_STONE, Blocks.POLISHED_ANDESITE, Blocks.STONE_BRICKS, Blocks.SEA_LANTERN, Blocks.STONE_BRICKS);
             case RUSH -> new Theme(Blocks.CHERRY_PLANKS, Blocks.BIRCH_PLANKS, Blocks.DARK_OAK_PLANKS, Blocks.OCHRE_FROGLIGHT, Blocks.STRIPPED_DARK_OAK_LOG);
             case MLG -> new Theme(Blocks.SMOOTH_STONE, Blocks.LIGHT_GRAY_CONCRETE, Blocks.LIGHT_BLUE_CONCRETE, Blocks.SEA_LANTERN, Blocks.STONE_BRICKS);
         };
@@ -90,8 +89,8 @@ final class Arenas {
     static Field field(String map) {
         return switch (map) {
             case "cartfield" -> new Field(Blocks.SAND, Blocks.SAND, 32, 8);
-            case "molefield" -> new Field(Blocks.GRASS_BLOCK, Blocks.DIRT, 24, 9);
-            case "crystalfield" -> new Field(Blocks.GRASS_BLOCK, Blocks.DIRT, 24, 6);
+            case "molefield" -> new Field(Blocks.STONE, Blocks.STONE, 24, 3);
+            case "crystalfield" -> new Field(Blocks.GRASS_BLOCK, Blocks.DIRT, 24, 16);
             default -> null;
         };
     }
@@ -115,59 +114,192 @@ final class Arenas {
     /** the barrier ring and lid: high enough that nothing in a fight reaches it by accident */
     static int ceiling(String map) { return map.equals("skyfield") ? 80 : 46; }
 
+    /** how far either side of the middle the two cave pockets sit */
+    static final int CAVE_SPAWN = 8;
+
     private static void field(ServerWorld w, Practice.Session s, Field f) {
         int h = f.half, roof = ceiling(s.map);
+        boolean cave = s.map.equals("molefield"), sand = s.map.equals("cartfield");
         for (int dx = -h - 1; dx <= h + 1; dx++) {
             for (int dz = -h - 1; dz <= h + 1; dz++) {
                 BlockPos pos = s.center.add(dx, 0, dz);
-                if (Math.abs(dx) > h || Math.abs(dz) > h) {
-                    for (int y = -f.depth - 1; y <= roof; y++) shell(w, s, pos.getX(), pos.getY() + y, pos.getZ(),
-                        y <= 0 ? Blocks.BEDROCK : y <= 2 ? Blocks.CUT_SANDSTONE : Blocks.BARRIER);
+                int x = pos.getX(), y0 = pos.getY(), z = pos.getZ();
+                boolean wall = Math.abs(dx) > h || Math.abs(dz) > h;
+                shell(w, s, x, y0 - f.depth - 1, z, Blocks.BEDROCK);
+                if (wall) {
+                    int along = Math.abs(dx) > h ? dz : dx;
+                    boolean post = Math.floorMod(along, 8) == 0;
+                    for (int y = -f.depth; y <= roof; y++) {
+                        Block block = y <= 0 ? Blocks.BEDROCK : Blocks.BARRIER;
+                        if (!cave && y > 0 && y <= (post ? 6 : 3)) {
+                            block = post ? (y == 6 ? Blocks.SEA_LANTERN : sand ? Blocks.CHISELED_SANDSTONE : Blocks.CHISELED_STONE_BRICKS)
+                                : y == 3 ? (sand ? Blocks.SMOOTH_SANDSTONE : Blocks.MOSSY_STONE_BRICKS)
+                                : sand ? (noise(along, y, 4) == 0 ? Blocks.SANDSTONE : Blocks.CUT_SANDSTONE)
+                                : noise(along, y, 4) == 0 ? Blocks.CRACKED_STONE_BRICKS : Blocks.STONE_BRICKS;
+                        }
+                        shell(w, s, x, y0 + y, z, block);
+                    }
                     continue;
                 }
                 put(w, s, pos, f.top);
                 s.floor.add(pos.toImmutable());
-                for (int y = 1; y <= f.depth; y++) put(w, s, pos.down(y), f.fill);
-                shell(w, s, pos.getX(), pos.getY() - f.depth - 1, pos.getZ(), Blocks.BEDROCK);
-                shell(w, s, pos.getX(), pos.getY() + roof, pos.getZ(), Blocks.BARRIER);
+                for (int y = 1; y <= f.depth; y++) {
+                    Block fill = f.fill;
+                    if (cave) fill = rock(x, y0 - y, z);
+                    // the top layers are repaired between rounds; the deep ones only go in once
+                    if (y <= 6) put(w, s, pos.down(y), fill);
+                    else shell(w, s, x, y0 - y, z, fill);
+                }
+                if (cave) {
+                    int spawn = Math.min(Math.abs(dz - CAVE_SPAWN), Math.abs(dz + CAVE_SPAWN));
+                    for (int y = 1; y <= 7; y++) {
+                        if (Math.abs(dx) <= 1 && spawn <= 1 && y <= 3) continue; // the 3x3 rooms you start in
+                        put(w, s, pos.up(y), rock(x, y0 + y, z));
+                    }
+                    shell(w, s, x, y0 + 8, z, Blocks.BEDROCK);
+                } else shell(w, s, x, y0 + roof, z, Blocks.BARRIER);
             }
         }
     }
 
-    private static boolean inside(Flat f, int dx, int dz) {
-        int x = Math.abs(dx), z = Math.abs(dz);
-        if (x > f.hx || z > f.hz) return false;
-        if (f.shape == 2) return x + z <= f.hx + f.hz - Math.min(f.hx, f.hz) / 2;
-        if (f.shape == 3) return !(x > f.hx - 6 && z > f.hz - 6);
-        return true;
+    private static Block rock(int x, int y, int z) {
+        int blob = noise(Math.floorDiv(x + noise(y, z, 3), 4) * 7 + Math.floorDiv(y, 3), Math.floorDiv(z + noise(x, y, 3), 4), 14);
+        if (noise(x * 13 + y, z, 60) == 0) return noise(x, z + y, 2) == 0 ? Blocks.COAL_ORE : Blocks.IRON_ORE;
+        return blob < 2 ? Blocks.ANDESITE : blob == 2 ? Blocks.TUFF : blob == 3 ? Blocks.GRANITE : Blocks.STONE;
     }
 
-    /** A walled map with its own scenery, both halves equal, a low wall and an invisible cage with a lid. */
+    /** a rounded, wobbly outline, the same from both ends */
+    private static boolean inside(Flat f, int dx, int dz) {
+        double x = dx / (f.hx + 0.5), z = dz / (f.hz + 0.5);
+        double power = f.shape == 2 ? 2.6 : f.shape == 1 ? 5 : 3.6;
+        double r = Math.pow(Math.pow(Math.abs(x), power) + Math.pow(Math.abs(z), power), 1 / power);
+        double a = Math.atan2(dz, dx), seed = f.style.hashCode() % 7;
+        return r <= 0.98 + 0.05 * Math.sin(2 * a + seed) + 0.035 * Math.sin(4 * a + seed * 2) + 0.025 * Math.sin(8 * a);
+    }
+
+    /** what the cliffs round a map are made of */
+    private static Block cliff(String style, int n) {
+        Block[] b = switch (style) {
+            case "ruins" -> new Block[]{Blocks.SANDSTONE, Blocks.SMOOTH_SANDSTONE, Blocks.CUT_SANDSTONE, Blocks.SANDSTONE};
+            case "nether" -> new Block[]{Blocks.BLACKSTONE, Blocks.BASALT, Blocks.NETHERRACK, Blocks.BLACKSTONE};
+            case "spikes" -> new Block[]{Blocks.END_STONE, Blocks.END_STONE, Blocks.OBSIDIAN, Blocks.END_STONE_BRICKS};
+            case "igloos" -> new Block[]{Blocks.STONE, Blocks.PACKED_ICE, Blocks.SNOW_BLOCK, Blocks.STONE};
+            case "temple" -> new Block[]{Blocks.QUARTZ_BRICKS, Blocks.CALCITE, Blocks.QUARTZ_BLOCK, Blocks.DIORITE};
+            case "tiers" -> new Block[]{Blocks.STONE, Blocks.ANDESITE, Blocks.COBBLESTONE, Blocks.TUFF};
+            case "crates" -> new Block[]{Blocks.STONE_BRICKS, Blocks.COBBLESTONE, Blocks.MOSSY_STONE_BRICKS, Blocks.ANDESITE};
+            default -> new Block[]{Blocks.STONE, Blocks.MOSSY_COBBLESTONE, Blocks.ANDESITE, Blocks.STONE};
+        };
+        return b[n];
+    }
+
+    private static Block plant(String style, int n) {
+        Block[] b = switch (style) {
+            case "trees", "huts", "river" -> new Block[]{Blocks.SHORT_GRASS, Blocks.SHORT_GRASS, Blocks.DANDELION, Blocks.POPPY, Blocks.OXEYE_DAISY, Blocks.FERN};
+            case "cherry" -> new Block[]{Blocks.SHORT_GRASS, Blocks.PINK_PETALS, Blocks.PINK_PETALS, Blocks.PINK_TULIP};
+            case "ruins" -> new Block[]{Blocks.DEAD_BUSH, Blocks.SHORT_DRY_GRASS};
+            case "nether" -> new Block[]{Blocks.CRIMSON_ROOTS, Blocks.NETHER_SPROUTS};
+            case "mushrooms" -> new Block[]{Blocks.RED_MUSHROOM, Blocks.BROWN_MUSHROOM, Blocks.FERN};
+            case "igloos" -> new Block[]{Blocks.SNOW};
+            default -> new Block[0];
+        };
+        return b.length == 0 ? null : b[n % b.length];
+    }
+
+    /** the land rising round the arena: stepped rock with a green top, trees and lamps here and there */
+    private static void hills(ServerWorld w, Practice.Session s, Flat f) {
+        int roof = ceiling(s.map), reach = 9;
+        for (int dx = -f.hx - reach - 3; dx <= f.hx + reach + 3; dx++) {
+            for (int dz = -f.hz - reach - 3; dz <= f.hz + reach + 3; dz++) {
+                if (inside(f, dx, dz)) continue;
+                int out = 0; // how far past the edge
+                for (int d = 1; d <= reach && out == 0; d++) {
+                    double shrink = 1.0 * d / Math.max(1, Math.hypot(dx, dz));
+                    if (inside(f, (int) Math.round(dx * (1 - shrink)), (int) Math.round(dz * (1 - shrink)))) out = d;
+                }
+                if (out == 0) continue;
+                BlockPos pos = s.center.add(dx, 0, dz);
+                int x = pos.getX(), y0 = pos.getY(), z = pos.getZ();
+                int bump = noise(Math.floorDiv(dx, 3), Math.floorDiv(dz, 3), 4) + noise(dx, dz, 2);
+                int height = out == 1 ? 4 + bump / 2 : Math.min(15, 4 + out + bump);
+                if (out >= reach - 1) height -= (out - reach + 2) * 3; // falls away at the back
+                for (int y = -2; y <= height; y++) {
+                    int band = noise(dx + y * 5, dz - y * 3, 4);
+                    shell(w, s, x, y0 + y, z, y == height && out > 1 ? f.floor : cliff(f.style, band));
+                }
+                if (out == 1) for (int y = height + 1; y <= roof; y++) shell(w, s, x, y0 + y, z, Blocks.BARRIER);
+                else if (out >= 3 && out <= 6 && noise(dx * 3, dz * 7, 37) == 0) {
+                    if (noise(dz, dx, 4) == 0) {
+                        shell(w, s, x, y0 + height + 1, z, Blocks.COBBLESTONE_WALL);
+                        shell(w, s, x, y0 + height + 2, z, Blocks.LANTERN);
+                    } else peak(w, s, pos.up(height), f.style, 3 + noise(dx, dz, 4));
+                }
+            }
+        }
+    }
+
+    /** whatever stands on the hills: trees, or spikes of the local rock */
+    private static void peak(ServerWorld w, Practice.Session s, BlockPos top, String style, int tall) {
+        Block log = switch (style) {
+            case "trees", "huts", "river" -> Blocks.OAK_LOG;
+            case "cherry" -> Blocks.CHERRY_LOG;
+            case "igloos" -> Blocks.SPRUCE_LOG;
+            case "mushrooms" -> Blocks.MUSHROOM_STEM;
+            default -> cliff(style, 1);
+        };
+        Block leaves = switch (style) {
+            case "trees", "huts", "river" -> Blocks.OAK_LEAVES;
+            case "cherry" -> Blocks.CHERRY_LEAVES;
+            case "igloos" -> Blocks.SPRUCE_LEAVES;
+            case "mushrooms" -> Blocks.RED_MUSHROOM_BLOCK;
+            default -> null;
+        };
+        for (int y = 1; y <= tall; y++) shell(w, s, top.getX(), top.getY() + y, top.getZ(), log);
+        if (leaves == null) return;
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = -1; y <= 1; y++) {
+            if (Math.abs(x) + Math.abs(z) + Math.abs(y) > 3 || x == 0 && z == 0 && y < 1) continue;
+            BlockPos p = top.add(x, tall + y, z);
+            BlockState state = leaves.getDefaultState();
+            if (state.contains(Properties.PERSISTENT)) state = state.with(Properties.PERSISTENT, true);
+            BlockState leaf = state;
+            s.shell.add(p);
+            Work.add(() -> set(w, p, leaf));
+        }
+    }
+
+    /** A fight floor with its own scenery, both halves equal, hills all round and an invisible cage with a lid. */
     private static void plain(ServerWorld w, Practice.Session s, Flat f) {
         int roof = ceiling(s.map);
-        for (int dx = -f.hx - 1; dx <= f.hx + 1; dx++) {
-            for (int dz = -f.hz - 1; dz <= f.hz + 1; dz++) {
+        for (int dx = -f.hx - 2; dx <= f.hx + 2; dx++) {
+            for (int dz = -f.hz - 2; dz <= f.hz + 2; dz++) {
+                if (!inside(f, dx, dz)) continue;
                 BlockPos pos = s.center.add(dx, 0, dz);
-                if (!inside(f, dx, dz)) {
-                    boolean rim = false;
-                    for (int ax = -1; ax <= 1; ax++) for (int az = -1; az <= 1; az++) rim |= inside(f, dx + ax, dz + az);
-                    if (!rim) continue;
-                    boolean post = Math.floorMod(dx + dz, 6) == 0;
-                    for (int y = -1; y <= (post ? 6 : 4); y++) shell(w, s, pos.getX(), pos.getY() + y, pos.getZ(),
-                        post && y == 6 ? Blocks.SEA_LANTERN : y == 4 ? f.under : f.wall);
-                    for (int y = post ? 7 : 5; y <= roof; y++) shell(w, s, pos.getX(), pos.getY() + y, pos.getZ(), Blocks.BARRIER);
-                    continue;
-                }
                 int mx = dz < 0 || dz == 0 && dx < 0 ? -dx : dx, mz = Math.abs(dz);
-                boolean patch = noise(Math.floorDiv(mx, 3), Math.floorDiv(mz, 3), 6) == 0;
-                put(w, s, pos, patch ? f.alt : f.floor);
+                int patch = noise(Math.floorDiv(mx + noise(mz, mx, 3), 4), Math.floorDiv(mz + noise(mx, mz, 3), 4), 7);
+                Block floor = patch == 0 ? f.alt : f.floor;
+                // a worn ring in the middle and a ragged mix where the patches meet
+                double middle = Math.hypot(dx, dz);
+                if (middle > 3.4 && middle < 4.6 || patch == 1 && noise(mx, mz, 3) == 0) floor = f.alt;
+                put(w, s, pos, floor);
                 s.floor.add(pos.toImmutable());
                 shell(w, s, pos.getX(), pos.getY() - 1, pos.getZ(), f.under);
                 shell(w, s, pos.getX(), pos.getY() - 2, pos.getZ(), f.under);
                 shell(w, s, pos.getX(), pos.getY() + roof, pos.getZ(), Blocks.BARRIER);
             }
         }
+        hills(w, s, f);
         for (int side = -1; side <= 1; side += 2) scenery(w, s, f, side);
+        for (BlockPos ground : new ArrayList<>(s.floor)) {
+            int dx = ground.getX() - s.center.getX(), dz = ground.getZ() - s.center.getZ();
+            if (Math.hypot(dx, dz) < 6 || ground.getY() != s.center.getY() || noise(dx * 11, dz * 5, 13) != 0) continue;
+            Block here = s.built.get(ground).getBlock(), flower = plant(f.style, noise(dz, dx, 6));
+            BlockPos up = ground.up();
+            if (flower == null || s.built.containsKey(up)) continue;
+            BlockState state = flower.getDefaultState();
+            if ((here == f.floor || here == f.alt) && here != Blocks.WATER && state.canPlaceAt(w, up)) {
+                s.built.put(up, state);
+                set(w, up, state);
+            }
+        }
     }
 
     private static void box(ServerWorld w, Practice.Session s, int side, int x, int y, int z, Block block) {
@@ -526,7 +658,15 @@ final class Arenas {
     private static List<double[]> route(String variant) {
         List<double[]> out = new ArrayList<>();
         switch (variant) {
-            case "straight" -> { for (int z = -55; z <= 55; z++) out.add(new double[]{0, z}); }
+            case "straight", "hurdles" -> { for (int z = -55; z <= 55; z++) out.add(new double[]{0, z}); }
+            case "zigzag" -> {
+                double[][] corner = {{-14, -48}, {14, -28}, {-14, -6}, {14, 16}, {-14, 36}, {4, 52}};
+                for (int i = 0; i + 1 < corner.length; i++) {
+                    double dx = corner[i + 1][0] - corner[i][0], dz = corner[i + 1][1] - corner[i][1];
+                    int steps = (int) Math.round(Math.hypot(dx, dz));
+                    for (int k = 0; k < steps; k++) out.add(new double[]{corner[i][0] + dx * k / steps, corner[i][1] + dz * k / steps});
+                }
+            }
             case "snake" -> {
                 double[] last = null;
                 for (double z = -50; z <= 50; z += 0.25) {
@@ -574,7 +714,21 @@ final class Arenas {
             put(w, s, pos, block);
             put(w, s, pos.down(), t.alt());
             s.floor.add(pos);
+            if (d > 3.4) { // the side walls: nobody falls off
+                for (int y = 1; y <= 4; y++) put(w, s, pos.up(y), y == 4 ? t.trim() : y == 2 && i % 8 == 0 ? t.light() : t.pillar());
+                for (int y = 5; y <= 12; y++) shell(w, s, pos.getX(), pos.getY() + y, pos.getZ(), Blocks.BARRIER);
+            }
         });
+        if (s.variant.equals("hurdles")) {
+            for (int i = 14; i < route.size() - 8; i += 14) {
+                Vec3d at = points.get(i), back = points.get(i - 1);
+                double sx = -(at.z - back.z), sz = at.x - back.x, len = Math.max(0.01, Math.hypot(sx, sz));
+                for (int off = -3; off <= 3; off++) {
+                    BlockPos base = BlockPos.ofFloored(at.x + sx / len * off, Practice.FLOOR, at.z + sz / len * off);
+                    put(w, s, base.up(), (off & 1) == 0 ? Blocks.RED_CONCRETE : Blocks.WHITE_CONCRETE);
+                }
+            }
+        }
         // arches over the start and the finish, and legs down to the lava
         for (int i : new int[]{2, route.size() - 3}) {
             Vec3d at = points.get(i), next = points.get(i - 1);

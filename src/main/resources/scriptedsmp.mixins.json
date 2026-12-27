@@ -9,7 +9,9 @@
     "AdvancementMixin",
     "ExplosionMixin",
     "SwapHandsMixin",
-    "SwingInvoker"
+    "SwingInvoker",
+    "EntityFlagInvoker",
+    "CreeperFuseAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

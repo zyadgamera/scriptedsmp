@@ -94,6 +94,9 @@ public final class Duels {
         Practice.Mode mode = null;
         for (Practice.Mode m : Practice.Mode.values()) if (m.id.equals(kit) && (m.duel() || m.friendOnly())) mode = m;
         String variant = "netherite";
+        for (String smp : new String[]{"diamond", "nopearl", "strength"}) {
+            if (kit.equals("smp_" + smp)) { mode = Practice.Mode.SMP; variant = smp; }
+        }
         if (mode == null && List.of(Catalog.entry("kit").variants()).contains(kit)) { mode = Practice.Mode.KIT; variant = kit; }
         if (other == null || other == p || mode == null) {
             say(p, "Pick someone else who is online.", Formatting.RED);
@@ -167,6 +170,7 @@ public final class Duels {
             p.closeHandledScreen();
             p.stopRiding();
             double z = s.center.getZ() + 0.5 + (i == 0 ? -1 : 1) * Math.min(8, s.arena - 4);
+            if (s.map.equals("molefield")) p.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(net.minecraft.entity.effect.StatusEffects.NIGHT_VISION, 72000, 0, false, false, false));
             p.changeGameMode(GameMode.SURVIVAL);
             p.clearStatusEffects();
             p.teleport(w, s.center.getX() + 0.5, Practice.FLOOR + 1, z, Set.of(), i == 0 ? 0 : 180, 5, true);
@@ -239,13 +243,18 @@ public final class Duels {
                     p.getHungerManager().setFoodLevel(17);
                     p.getHungerManager().setSaturationLevel(0);
                 }
-                if (m.arena.mode == Practice.Mode.SUMO) p.setHealth(p.getMaxHealth());
+                if (m.arena.mode == Practice.Mode.SUMO || m.arena.mode == Practice.Mode.BOXING) {
+                    p.setHealth(p.getMaxHealth());
+                    p.getHungerManager().setFoodLevel(20);
+                    p.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(net.minecraft.entity.effect.StatusEffects.RESISTANCE, 40, 4, false, false, false));
+                }
                 BlockPos c = m.arena.center;
                 if (p.getEntityWorld() != w || p.getY() < Practice.FLOOR - (m.arena.mode == Practice.Mode.SUMO ? 4 : 14) || p.squaredDistanceTo(c.getX(), p.getY(), c.getZ()) > 100 * 100) {
                     lose(server, m, id);
                     break;
                 }
             }
+            Practice.fuses(w, Practice.box(m.arena));
             if (m.countdown <= 0) {
                 m.arena.age++;
                 Twists.tick(w, m.arena.twist, m.arena.age, m.arena.arena, m.arena.center,

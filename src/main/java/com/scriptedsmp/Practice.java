@@ -99,7 +99,7 @@ public final class Practice {
         CRYSTALPVP("crystalpvp"), CREEPER("creeper"), TRIDENT("trident"), MOLE("mole"), KIT("kit"), SUMO("sumo"), BOXING("boxing"), CARTPVP("cartpvp"),
         MACEPVP("macepvp"), ELYPVP("elypvp"), SWORD("sword"), STUNSLAM("stunslam"), STUNWEB("stunweb"), DIVEBOMB("divebomb"),
         LUNGEMACE("lungemace"), LUNGERACE("lungerace"), CART("cart"), CRYSTAL("crystal"), ANCHOR("anchor"),
-        BOW("bow"), MLG("mlg"), TOTEM("totem"), PEARL("pearl"), RUSH("rush"), DEFUSE("defuse"), WEBOUT("webout");
+        BOW("bow"), MLG("mlg"), RUSH("rush"), DEFUSE("defuse");
 
         final String id, help;
         Mode(String id) { this.id = id; this.help = Catalog.entry(id) == null ? "" : Catalog.entry(id).help(); }
@@ -112,9 +112,9 @@ public final class Practice {
         boolean flat() { return duel() || friendOnly() || this == SWORD; }
         /** modes where you set up an explosion against the clock */
         boolean boom() { return this == CART || this == CRYSTAL || this == ANCHOR; }
-        boolean hasBot() { return this != LUNGERACE && this != MLG && this != TOTEM && this != PEARL && this != DEFUSE && this != WEBOUT; }
+        boolean hasBot() { return this != LUNGERACE && this != MLG && this != DEFUSE; }
         /** how long a timed round lasts, in ticks; 0 = no limit */
-        int limit() { return this == TOTEM || this == PEARL || this == DEFUSE || this == WEBOUT ? 1200 : this == RUSH ? 600 : 0; }
+        int limit() { return this == DEFUSE ? 1200 : this == RUSH ? 600 : 0; }
         /** best = lowest number */
         boolean timed() { return boom() || this == LUNGERACE || this == BOW; }
     }
@@ -524,11 +524,8 @@ public final class Practice {
         if (m.boom()) return String.format("%.2fs", v / 20.0);
         if (m == Mode.LUNGERACE || m == Mode.BOW) return String.format("%.1fs", v / 20.0);
         if (m == Mode.SWORD) return v + " hit combo";
-        if (m == Mode.TOTEM) return v + " swaps";
-        if (m == Mode.PEARL) return v + " targets";
         if (m == Mode.RUSH) return v + " hits";
         if (m == Mode.DEFUSE) return v + " carts defused";
-        if (m == Mode.WEBOUT) return v + " escapes";
         if (m.duel()) return v + " round win streak";
         return "streak of " + v;
     }
@@ -828,7 +825,7 @@ public final class Practice {
             bot.equipStack(EquipmentSlot.FEET, gear(w, tier + "boots", 1, "protection", 4));
             if (shields(s)) bot.equipStack(EquipmentSlot.OFFHAND, redShield());
         }
-        if (s.mode == Mode.ANCHOR) {
+        if (s.mode == Mode.ANCHOR || s.mode == Mode.CRYSTAL || s.mode == Mode.CRYSTALPVP) {
             ItemStack totems = new ItemStack(Items.TOTEM_OF_UNDYING);
             totems.set(DataComponentTypes.MAX_STACK_SIZE, 99);
             totems.setCount(99);
@@ -852,7 +849,14 @@ public final class Practice {
         for (int i = 0; i < 4; i++) bot.equipStack(armour[i], s.kit.getOrDefault(36 + i, ItemStack.EMPTY).copy());
         ItemStack weapon = Brain.weapon(s.kit, s.mode == Mode.AXE);
         bot.equipStack(EquipmentSlot.MAINHAND, weapon.copy());
-        bot.equipStack(EquipmentSlot.OFFHAND, Brain.has(s.kit, Items.SHIELD) ? redShield() : ItemStack.EMPTY);
+        ItemStack off = s.kit.getOrDefault(40, ItemStack.EMPTY);
+        bot.equipStack(EquipmentSlot.OFFHAND, Brain.has(s.kit, Items.SHIELD) ? redShield() : off.copy());
+        if (Brain.crystalFight(s)) {
+            ItemStack totems = new ItemStack(Items.TOTEM_OF_UNDYING);
+            totems.set(DataComponentTypes.MAX_STACK_SIZE, 99);
+            totems.setCount(99);
+            bot.equipStack(EquipmentSlot.OFFHAND, totems);
+        }
         Twists.apply(bot, s.twist);
     }
 
@@ -882,7 +886,10 @@ public final class Practice {
 
         if (source.isIn(DamageTypeTags.IS_EXPLOSION)) {
             if (s.mode.duel() && !s.npc() && s.layout == 0) s.brain.blast(p, w, s, amount);
-            if (s.mode.boom() && s.resetIn == 0 && s.layout == 0) exploded(p, s);
+            if (s.mode.boom() && s.resetIn == 0 && s.layout == 0) {
+                if (s.mode != Mode.CART) w.sendEntityStatus(s.bot, (byte) 35); // pop
+                exploded(p, s);
+            }
             return false;
         }
         if (source.getAttacker() != p || s.layout > 0) return false;
@@ -1110,7 +1117,7 @@ public final class Practice {
     }
 
     // ------------------------------------------------------------------ settings
-    static final String[] SETTINGS = {"nofall", "god", "fkey", "maps", "layout", "botcrit", "botweb", "botbuild", "botpearl", "botheal", "free"};
+    static final String[] SETTINGS = {"nofall", "god", "fkey", "maps", "layout", "botcrit", "botweb", "botbuild", "botpearl", "botheal", "free", "botkit"};
 
     static boolean setting(UUID id, String key) {
         return SETTING_CACHE.computeIfAbsent(id, k -> readData("settings", k)).getBoolean(key, !key.equals("god") && !key.equals("free"));
@@ -1181,6 +1188,11 @@ public final class Practice {
         s.anchor = new Vec3d(s.center.getX() + 0.5, FLOOR + 1, s.center.getZ() + 0.5);
         if (s.mode == Mode.MLG) s.anchor = s.anchor.add(0, 0, 9); // out of the landing spot
         if (s.mode.duel()) s.anchor = s.anchor.add(0, 0, 4);
+        if (s.map.equals("molefield")) { // you each start in your own little room
+            pz = s.center.getZ() - Arenas.CAVE_SPAWN + 0.5;
+            s.anchor = new Vec3d(s.center.getX() + 0.5, FLOOR + 1, s.center.getZ() + Arenas.CAVE_SPAWN + 0.5);
+        }
+        if (s.variant.equals("custom")) s.kit = Kits.load(w, "custom", s.player);
         if (s.mode.duel() && s.bot != null) dressBot(w, s, s.bot);
         placeBot(s);
         raiseShield(s, shields(s) && !s.mode.lunge()); // lunge: not until you start
@@ -1312,9 +1324,6 @@ public final class Practice {
             case LUNGERACE -> k.put(0, spear);
             case SWORD, RUSH -> k.put(0, sword);
             case DEFUSE -> k.put(0, sword);
-            case WEBOUT -> { k.put(0, gear(w, "water_bucket", 1)); k.put(1, sword); }
-            case TOTEM -> { for (int slot = 0; slot < 27; slot++) k.put(slot, gear(w, "totem_of_undying", 1)); k.put(40, totem); }
-            case PEARL -> k.put(0, gear(w, "ender_pearl", 16));
             case CART -> {
                 k.put(0, gear(w, "rail", 64));
                 k.put(1, gear(w, "tnt_minecart", 1));
@@ -1418,12 +1427,6 @@ public final class Practice {
                 if (stack.getCount() < 64) stack.setCount(64);
             }
         }
-        if (s.mode == Mode.PEARL) {
-            for (int i = 0; i < inv.size(); i++) if (inv.getStack(i).isOf(Items.ENDER_PEARL)) inv.getStack(i).setCount(16);
-        }
-        if (s.mode == Mode.TOTEM) {
-            for (int i = 0; i < 9; i++) if (inv.getStack(i).isEmpty()) inv.setStack(i, new ItemStack(Items.TOTEM_OF_UNDYING));
-        }
         // one cart at a time: the next one arrives a second after you use it
         if (s.mode == Mode.CART) {
             if (haveCart || !p.playerScreenHandler.getCursorStack().isEmpty()) s.cartWait = 0;
@@ -1437,6 +1440,7 @@ public final class Practice {
 
     // ------------------------------------------------------------------ tick
     static void tick(MinecraftServer server) {
+        ChestMenu.runClicks();
         Work.tick();
         if (Work.idle()) DIRTY.clear();
         STRAYS.forEach(Entity::discard);
@@ -1473,12 +1477,17 @@ public final class Practice {
             p.setHealth(p.getMaxHealth());
             p.extinguish();
         }
+        if ((s.mode == Mode.SUMO || s.mode == Mode.BOXING) && p.age % 10 == 0) {
+            p.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 60, 4, false, false, false));
+        }
+        fuses(w, box(s));
+        if (s.map.equals("molefield") && p.age % 40 == 0) p.addStatusEffect(new StatusEffectInstance(StatusEffects.NIGHT_VISION, 400, 0, false, false, false));
         if (s.mode == Mode.UHC) { // no natural regeneration, apples and heads only
             p.getHungerManager().setFoodLevel(17);
             p.getHungerManager().setSaturationLevel(0);
         } else p.getHungerManager().setFoodLevel(20);
         refill(p, s);
-        if (s.lived % 5 == 0) for (ItemEntity item : w.getEntitiesByClass(ItemEntity.class, box(s), e -> true)) item.discard();
+        if (s.lived % 5 == 0) for (ItemEntity item : w.getEntitiesByClass(ItemEntity.class, box(s), e -> !s.mode.duel() || e.getItemAge() > 200)) item.discard();
 
         if (s.mode.hasBot()) {
             if (s.bot == null || s.bot.isRemoved()) spawnBot(w, s);
@@ -1546,6 +1555,24 @@ public final class Practice {
             sound(p, SoundEvents.ENTITY_WIND_CHARGE_WIND_BURST.value(), 1.0f);
         }
         moveBot(w, s);
+    }
+
+    /** creeper pvp rules: every creeper is lit the moment it appears and blows up almost at once */
+    static void fuses(ServerWorld w, Box area) {
+        for (var creeper : w.getEntitiesByClass(net.minecraft.entity.mob.CreeperEntity.class, area, c -> !c.isIgnited())) {
+            ((com.scriptedsmp.mixin.CreeperFuseAccessor) creeper).scriptedsmp$setFuseTime(16);
+            creeper.ignite();
+        }
+    }
+
+    /** a twist picked in the middle of a session starts straight away */
+    static void twistNow(ServerPlayerEntity p, String twist) {
+        Session s = SESSIONS.get(p.getUuid());
+        if (s == null || !s.mode.duel()) return;
+        s.twist = twist;
+        Twists.apply(p, twist);
+        p.setHealth(Math.min(p.getHealth(), p.getMaxHealth()));
+        if (s.bot != null) Twists.apply(s.bot, twist);
     }
 
     static void play(ServerPlayerEntity p, ServerWorld w, Session s) {
@@ -1654,29 +1681,6 @@ public final class Practice {
         s.popped = s.age + (s.diff == 0 ? 45 : s.diff == 1 ? 30 : 20);
     }
 
-    /** you get webbed again and again: water, or cut your way out */
-    static void webRound(ServerPlayerEntity p, ServerWorld w, Session s) {
-        if (s.mark != null) {
-            if (!w.getBlockState(s.mark).isOf(Blocks.COBWEB)) {
-                s.hits++;
-                sound(p, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.2f);
-                s.mark = null;
-                s.popAt = s.age + 30 + RNG.nextInt(30);
-            }
-            return;
-        }
-        if (s.age < s.popAt || !p.isOnGround()) return;
-        BlockPos feet = p.getBlockPos();
-        if (!w.getBlockState(feet).isAir()) {
-            if (w.getBlockState(feet).isOf(Blocks.WATER)) set(w, feet, Blocks.AIR.getDefaultState());
-            return;
-        }
-        s.mark = feet.toImmutable();
-        set(w, s.mark, Blocks.COBWEB.getDefaultState());
-        s.placed.add(s.mark);
-        sound(p, SoundEvents.BLOCK_COBWEB_PLACE, 1.0f);
-    }
-
     /** boxing: first to twenty hits */
     static void punch(ServerPlayerEntity p, ServerWorld w, Session s, boolean yours) {
         if (s.resetIn > 0) return;
@@ -1704,43 +1708,8 @@ public final class Practice {
     /** totem swaps, pearl targets and hit rush: as many as you can before the time is up */
     static void timedRound(ServerPlayerEntity p, ServerWorld w, Session s) {
         if (s.mode == Mode.RUSH && !s.running) return; // the clock starts with your first hit
-        if (s.mode == Mode.TOTEM) {
-            boolean holding = p.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING);
-            if (s.popped > 0 && holding) {
-                s.hits++;
-                bar(p, String.format("Back in %.2fs   %d swaps", (s.age - s.popped) / 20.0, s.hits), Formatting.GREEN);
-                sound(p, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.2f);
-                s.popped = 0;
-            } else if (s.popped == 0 && holding) {
-                if (s.popAt == 0) s.popAt = s.age + 20 + RNG.nextInt(30);
-                else if (s.age >= s.popAt) {
-                    p.getInventory().setStack(40, ItemStack.EMPTY);
-                    w.sendEntityStatus(p, (byte) 35); // the totem pop
-                    s.popped = s.age;
-                    s.popAt = 0;
-                }
-            }
-        }
         if (s.mode == Mode.DEFUSE) defuseRound(p, w, s);
-        if (s.mode == Mode.WEBOUT) webRound(p, w, s);
-        if (s.mode == Mode.PEARL) {
-            if (s.mark != null && p.isOnGround() && Math.hypot(p.getX() - s.mark.getX() - 0.5, p.getZ() - s.mark.getZ() - 0.5) < 1.8) {
-                set(w, s.mark, s.built.get(s.mark));
-                s.mark = null;
-                s.hits++;
-                sound(p, SoundEvents.ENTITY_PLAYER_LEVELUP, 1.5f);
-            }
-            for (int tries = 0; s.mark == null && tries < 40; tries++) {
-                BlockPos pos = s.center.add(RNG.nextInt(23) - 11, 0, RNG.nextInt(23) - 11);
-                if (s.floor.contains(pos) && s.built.containsKey(pos) && pos.getSquaredDistance(p.getBlockPos()) > 36) {
-                    s.mark = pos;
-                    set(w, pos, Blocks.GOLD_BLOCK.getDefaultState());
-                }
-            }
-            if (s.mark != null && s.age % 4 == 0) {
-                w.spawnParticles(ParticleTypes.END_ROD, s.mark.getX() + 0.5, FLOOR + 2.5, s.mark.getZ() + 0.5, 4, 0.1, 1.0, 0.1, 0.01);
-            }
-        }
+
         if (!setting(p.getUuid(), "free") && --s.clock <= 0) {
             s.running = false;
             record(p, s, s.hits);

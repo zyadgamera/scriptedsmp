@@ -16,7 +16,7 @@ public final class PracticeScreen extends GradientScreen {
 
     /** texture, name, small line */
     private static final String[][] SECTIONS = {
-        {"gamemodes", "Gamemodes", "14 drills"},
+        {"gamemodes", "Gamemodes", "12 drills"},
         {"pvp", "PvP", "Bot 1v1s"},
         {"friends", "Friends", "Duel someone"},
         {"stepblock", "Step Block", "Party game"},
@@ -30,7 +30,7 @@ public final class PracticeScreen extends GradientScreen {
     private static final String[][] SETTINGS = {
         {"nofall", "No fall damage"}, {"god", "Take no damage"}, {"fkey", "F resets"},
         {"maps", "Random maps"}, {"layout", "10s layout timer"}, {"botcrit", "Bot crits"},
-        {"botweb", "Bot webs and lava"}, {"botbuild", "Bot builds up"}, {"botpearl", "Bot pearls"}, {"botheal", "Bot heals"}, {"free", "Free practice"}
+        {"botweb", "Bot webs and lava"}, {"botbuild", "Bot builds up"}, {"botpearl", "Bot pearls"}, {"botheal", "Bot heals"}, {"free", "Free practice"}, {"botkit", "Bot uses kit tricks"}
     };
 
     private static int difficulty = 1;
@@ -268,7 +268,7 @@ public final class PracticeScreen extends GradientScreen {
         g.drawCenteredTextWithShadow(textRenderer, "Kit", W / 2, 134, 0xFFB9BCD6);
         for (int i = 0; i < Catalog.DUEL_KITS.length; i++) {
             String[] kit = Catalog.DUEL_KITS[i];
-            button(g, "kit" + i, kit[1], 44 + (i % 4) * 84, 148 + (i / 4) * 28, 80, 22, false,
+            button(g, "kit" + i, kit[1], 4 + (i % 7) * 59, 146 + (i / 7) * 24, 57, 20, false,
                 () -> send("duel|" + friend + "|" + kit[0] + "|-"));
         }
     }

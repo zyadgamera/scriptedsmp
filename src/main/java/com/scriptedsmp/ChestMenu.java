@@ -26,7 +26,10 @@ final class ChestMenu {
 
     static final class Page {
         final SimpleInventory items = new SimpleInventory(54);
-        final Map<Integer, Runnable> actions = new HashMap<>();
+        final Map<Integer, Runnable> actions = new HashMap<>(), alts = new HashMap<>();
+
+        /** what a right click does, when it differs */
+        void alt(int slot, Runnable action) { alts.put(slot, action); }
 
         void add(int slot, String item, String name, String help, boolean glow, Runnable action) {
             ItemStack stack = new ItemStack(Registries.ITEM.get(Identifier.ofVanilla(item)));
@@ -48,16 +51,25 @@ final class ChestMenu {
                 new GenericContainerScreenHandler(ScreenHandlerType.GENERIC_9X6, syncId, inventory, items, 6) {
                     @Override
                     public void onSlotClick(int slot, int button, SlotActionType type, PlayerEntity who) {
-                        Runnable action = actions.get(slot);
+                        Runnable action = button == 1 && alts.containsKey(slot) ? alts.get(slot) : actions.get(slot);
                         if (action != null && type == SlotActionType.PICKUP) {
                             p.getEntityWorld().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.UI_BUTTON_CLICK.value(), SoundCategory.PLAYERS, 0.6f, 1);
-                            action.run();
+                            // opening the next menu from inside this click confuses the game, so it waits for the end of the tick
+                            CLICKS.add(action);
                         }
                         syncState(); // puts the "picked up" item back
                     }
 
                     @Override public ItemStack quickMove(PlayerEntity who, int slot) { return ItemStack.EMPTY; }
                 }, Text.literal(title)));
+        }
+    }
+
+    private static final java.util.ArrayDeque<Runnable> CLICKS = new java.util.ArrayDeque<>();
+
+    static void runClicks() {
+        while (!CLICKS.isEmpty()) {
+            try { CLICKS.poll().run(); } catch (Throwable t) { t.printStackTrace(); }
         }
     }
 
@@ -81,7 +93,7 @@ final class ChestMenu {
         Page page = new Page();
         String[][] settings = {{"nofall", "No fall damage"}, {"god", "Take no damage"}, {"fkey", "F resets"}, {"maps", "Random maps"}, {"layout", "10s layout timer"},
             {"botcrit", "Bot crits"}, {"botweb", "Bot webs and lava"}, {"botbuild", "Bot builds up"}, {"botpearl", "Bot pearls"}, {"botheal", "Bot heals"},
-            {"free", "Free practice (endless)"}};
+            {"free", "Free practice (endless)"}, {"botkit", "Bot uses kit tricks"}};
         for (int i = 0; i < settings.length; i++) {
             String key = settings[i][0];
             boolean on = Practice.setting(p.getUuid(), key);

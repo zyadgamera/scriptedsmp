@@ -48,6 +48,8 @@ final class Twists {
             String[] t = ALL[i];
             page.add(10 + i + i / 7 * 2, t[2], t[1], "Used by your bot fights and duels you start", t[0].equals(now), () -> {
                 choose(p.getUuid(), t[0]);
+                Practice.twistNow(p, t[0]);
+                p.sendMessage(net.minecraft.text.Text.literal("Twist: " + t[1]).formatted(Formatting.LIGHT_PURPLE), true);
                 menu(p);
             });
         }

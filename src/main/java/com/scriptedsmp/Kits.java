@@ -18,7 +18,7 @@ final class Kits {
     static String name(Practice.Mode m, String variant) {
         return switch (m) {
             case SWORDPVP -> "sword";
-            case SMP -> variant.equals("diamond") ? "smp_diamond" : variant.equals("money") ? "smp_money" : "smp";
+            case SMP -> variant.equals("netherite") || variant.isEmpty() ? "smp" : "smp_" + variant;
             case AXE, NETHPOT, POTPVP, SPEARPVP, UHC, CARTPVP, MACEPVP, CREEPER, TRIDENT, MOLE, SUMO, BOXING -> m.id;
             case CRYSTALPVP -> "crystal";
             case ELYPVP -> "elytra";
