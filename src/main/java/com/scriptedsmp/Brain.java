@@ -744,7 +744,7 @@ final class Brain {
             if (mace && wind && flat < 5.5) options.add(Tech.SMASH);
             if (s.diff >= 2 && mace && pearl && wind && flat > 4 && flat < 22) options.add(Tech.PEARL);
             if (s.diff >= 1 && spear && flat > 4.5 && flat < 12) options.add(Tech.LUNGE);
-            if (s.diff >= 2 && mace && has(s.kit, Items.ELYTRA) && has(s.kit, Items.FIREWORK_ROCKET) && flat > 3) {
+            if (s.diff >= 2 && mace && has(s.kit, Items.ELYTRA) && has(s.kit, Items.FIREWORK_ROCKET)) { // from any range: it flies out and comes back
                 options.add(Tech.FLY); // an elytra kit should mostly fly
                 options.add(Tech.FLY);
                 options.add(Tech.FLY);
@@ -847,7 +847,8 @@ final class Brain {
                     }
                     w.spawnParticles(ParticleTypes.FIREWORK, bot.getX(), bot.getY(), bot.getZ(), 3, 0.1, 0.1, 0.1, 0.02);
                     bot.setPitch(-60);
-                    bot.setVelocity(dx * 0.35, 0.75, dz * 0.35);
+                    double away = flat < 7 && techTime < 14 ? -0.55 : 0.25; // make room first if you're close
+                    bot.setVelocity(dx * away, 0.75, dz * away);
                     return true;
                 }
                 if (flat > 4 && bot.getY() > at.y + 4 && techTime < 60) { // dive at you, nose down
