@@ -40,15 +40,43 @@ import java.util.Random;
  * builds up after you, gets out of webs, lava and fire, and crouches when it feels good about itself.
  */
 final class Brain {
-    /** what a difficulty is made of; eatAt = food + saturation below which it wants to eat */
+    /** what a difficulty is made of; eatAt = food + saturation below which it wants to eat, tap = w/s-tapping */
     record Skill(int react, double accuracy, int swing, double reach, double speed, double web, double healAt,
-                 double healChance, double block, double crit, double jumpReset, double eatAt) {}
+                 double healChance, double block, double crit, double jumpReset, double eatAt, double tap, float turn, int recover) {}
 
     static final Skill[] SKILLS = {
-        new Skill(13, 0.45, 25, 2.4, 0.17, 0.20, 7, 0.35, 0.12, 0.00, 0.00, 10),
-        new Skill(9, 0.65, 18, 2.65, 0.22, 0.45, 8, 0.60, 0.35, 0.12, 0.12, 18),
-        new Skill(6, 0.78, 14, 2.85, 0.265, 0.65, 9, 0.80, 0.55, 0.30, 0.35, 23),
+        new Skill(13, 0.45, 25, 2.4, 0.17, 0.20, 7, 0.35, 0.12, 0.00, 0.00, 10, 0.00, 12, 9),
+        new Skill(8, 0.70, 17, 2.7, 0.235, 0.45, 9, 0.65, 0.35, 0.20, 0.20, 18, 0.30, 24, 7),
+        new Skill(4, 0.90, 13, 3.0, 0.281, 0.75, 11, 0.90, 0.60, 0.45, 0.70, 23, 0.80, 45, 4),
+        new Skill(1, 1.00, 12, 3.0, 0.292, 1.00, 13, 1.00, 0.85, 0.60, 0.95, 26, 1.00, 90, 2),
     };
+
+    private static Skill skill(Practice.Session s) { return SKILLS[Math.max(0, Math.min(3, s.diff))]; }
+
+    static boolean has(java.util.Map<Integer, ItemStack> kit, net.minecraft.item.Item item) {
+        for (ItemStack stack : kit.values()) if (stack.isOf(item)) return true;
+        return false;
+    }
+
+    private static ItemStack first(java.util.Map<Integer, ItemStack> kit, java.util.function.Predicate<ItemStack> want) {
+        for (ItemStack stack : new java.util.TreeMap<>(kit).values()) if (want.test(stack)) return stack;
+        return ItemStack.EMPTY;
+    }
+
+    static ItemStack weapon(java.util.Map<Integer, ItemStack> kit, boolean axeMode) {
+        ItemStack out = first(kit, i -> i.isIn(axeMode ? ItemTags.AXES : ItemTags.SWORDS));
+        if (out.isEmpty()) out = first(kit, i -> i.isIn(ItemTags.SWORDS) || i.isIn(ItemTags.AXES) || i.isOf(Items.MACE) || i.isOf(Items.TRIDENT));
+        return out;
+    }
+
+    private static boolean splash(java.util.Map<Integer, ItemStack> kit, String effect) {
+        for (ItemStack stack : kit.values()) {
+            if (!stack.isOf(Items.SPLASH_POTION)) continue;
+            var c = stack.get(net.minecraft.component.DataComponentTypes.POTION_CONTENTS);
+            if (c != null && c.potion().isPresent() && c.potion().get().getIdAsString().contains(effect)) return true;
+        }
+        return false;
+    }
 
     enum State { FIGHT, RETREAT, EAT }
 
@@ -60,7 +88,12 @@ final class Brain {
     private int time, swing, shield, shieldCool, web, webCool, stuck, heals, waters, strafe = 1, thinkCool, cartCool, cartStep, stun;
     private int food, meals, regen, timer, blocks, pearls, pearlWait, lavas, lavaCool, lavaTime, pathAge;
     private float saturation, exhaustion;
-    private boolean uhc, ready, snack, critPlan, jumpNext, buffed;
+    private boolean uhc, ready, snack, critPlan, jumpNext, buffed, noRegen, sprintReady, sTap, smashing;
+    private int tapTicks, rangedCool, draw, boomCool, boomStep, doubleTap, maceCool, totems, lastBlast, strikes, digCool;
+    private Vec3d stuckAt;
+    private boolean potted;
+    private ItemStack ranged = ItemStack.EMPTY;
+    private BlockPos pillar;
     private int critCool, high, combo, comboAt, backOff;
     private BlockPos water, lava, rail, base, goal;
     private TntMinecartEntity cart;
@@ -92,18 +125,37 @@ final class Brain {
         critCool = high = combo = backOff = 0;
         buffed = false;
         uhc = s.mode == Practice.Mode.UHC;
-        pearls = s.mode == Practice.Mode.SMP || s.mode == Practice.Mode.CARTPVP || s.mode == Practice.Mode.SPEARPVP ? s.diff + 1 : 0;
+        var kit = s.kit;
+        // it only gets what your kit has
+        boolean sword = s.mode == Practice.Mode.SWORDPVP;
+        potted = splash(kit, "healing");
+        pearls = has(kit, Items.ENDER_PEARL) ? s.diff + 1 : 0;
         pearlWait = 0;
-        lavas = s.mode == Practice.Mode.UHC ? s.diff + 1 : 0;
-        lavaCool = 200;
+        lavas = has(kit, Items.LAVA_BUCKET) ? s.diff * 2 : 0;
+        lavaCool = 60;
         lavaTime = 0;
-        heals = s.mode == Practice.Mode.NETHPOT || s.mode == Practice.Mode.POTPVP ? 6 + s.diff * 3 : s.mode == Practice.Mode.SWORDPVP ? 0 : 3 + s.diff;
-        waters = s.mode == Practice.Mode.SMP || s.mode == Practice.Mode.UHC ? 2 + s.diff : 0;
+        boolean apples = has(kit, Items.GOLDEN_APPLE) || has(kit, Items.ENCHANTED_GOLDEN_APPLE);
+        heals = sword ? 0 : potted ? 6 + s.diff * 3 : apples ? 3 + s.diff * 2 : 0;
+        boolean food_ = has(kit, Items.GOLDEN_CARROT) || has(kit, Items.COOKED_BEEF) || apples;
+        meals = sword || !food_ ? 0 : 4 + s.diff * 4;
+        noRegen = sword || uhc || !food_;
+        waters = has(kit, Items.WATER_BUCKET) ? 2 + s.diff : 0;
+        totems = has(kit, Items.TOTEM_OF_UNDYING) ? s.diff : 0;
+        ranged = first(kit, i -> i.isOf(Items.BOW) || i.isOf(Items.CROSSBOW) || i.isOf(Items.TRIDENT));
+        sprintReady = true;
+        sTap = smashing = false;
+        tapTicks = draw = boomStep = doubleTap = strikes = digCool = 0;
+        rangedCool = 60;
+        boomCool = 60;
+        maceCool = 160;
+        lastBlast = -100;
+        stuckAt = null;
         water = null;
         lava = null;
         rail = null;
         base = null;
         cart = null;
+        pillar = null;
         critPlan = jumpNext = false;
         path = List.of();
         goal = null;
@@ -115,23 +167,13 @@ final class Brain {
         }
     }
 
-    private static boolean webs(Practice.Mode m) { return m == Practice.Mode.SMP || m == Practice.Mode.UHC; }
-    static boolean shields(Practice.Mode m) {
-        return m == Practice.Mode.SMP || m == Practice.Mode.AXE || m == Practice.Mode.UHC || m == Practice.Mode.CARTPVP || m == Practice.Mode.SPEARPVP;
-    }
-
-    static boolean diamond(Practice.Session s) {
-        return s.mode == Practice.Mode.SWORDPVP || s.mode == Practice.Mode.UHC || s.mode == Practice.Mode.AXE
-            || s.mode == Practice.Mode.POTPVP || s.variant.equals("diamond");
-    }
-
     private void hold(Practice.Session s, ServerWorld w, String item) {
         ItemStack now = s.bot.getMainHandStack();
         if (!Practice.itemId(now).equals("minecraft:" + item)) s.bot.equipStack(EquipmentSlot.MAINHAND, Practice.gear(w, item, 1));
     }
 
-    static String weapon(Practice.Session s) {
-        return (diamond(s) ? "diamond_" : "netherite_") + (s.mode == Practice.Mode.AXE ? "axe" : "sword");
+    private void wield(Practice.Session s, ItemStack stack) {
+        if (!stack.isEmpty() && !s.bot.getMainHandStack().isOf(stack.getItem())) s.bot.equipStack(EquipmentSlot.MAINHAND, stack.copy());
     }
 
     private static void noise(ServerWorld w, MannequinEntity bot, SoundEvent sound, float pitch) {
@@ -173,18 +215,30 @@ final class Brain {
             return false;
         }
         lastHit = time;
-        Skill skill = SKILLS[Math.min(2, s.diff)];
+        Skill skill = skill(s);
         if (!s.npc()) jumpNext = RNG.nextDouble() < skill.jumpReset;
         combo = time - comboAt < 24 ? combo + 1 : 1;
         comboAt = time;
-        if (combo >= 3 && s.diff > 0) { // getting comboed: reset it
-            backOff = 14;
+        if (combo >= (s.diff >= 2 ? 2 : 3) && s.diff > 0) { // getting comboed: reset it
+            backOff = s.diff >= 2 ? 6 : 14;
+            s.strafe = -s.strafe;
             combo = 0;
         }
         exhaustion += 0.4f;
-        hurt(p, w, s, amount * (diamond(s) ? 0.27f : 0.2f)); // about what the armour would let through
+        hurt(p, w, s, amount * armour(s)); // about what the armour would let through
         Practice.sparks(w, s, ParticleTypes.CRIT, 8);
         return true;
+    }
+
+    private static float armour(Practice.Session s) {
+        return Practice.itemId(s.bot.getEquippedStack(EquipmentSlot.CHEST)).contains("netherite") ? 0.2f : 0.27f;
+    }
+
+    /** carts, crystals, creepers and TNT hurt it too */
+    void blast(ServerPlayerEntity p, ServerWorld w, Practice.Session s, float amount) {
+        if (s.resetIn > 0 || time - lastBlast < 8) return;
+        lastBlast = lastHit = time;
+        hurt(p, w, s, Math.min(14, amount * armour(s) * 1.4f));
     }
 
     private void hurt(ServerPlayerEntity p, ServerWorld w, Practice.Session s, float taken) {
@@ -195,6 +249,14 @@ final class Brain {
             Practice.bar(p, "Bot " + (int) Math.ceil(hp + absorb) + " HP", Formatting.GOLD);
             return;
         }
+        if (totems > 0) {
+            totems--;
+            hp = 10;
+            absorb = 4;
+            w.sendEntityStatus(s.bot, (byte) 35);
+            Practice.bar(p, "Bot popped a totem!", Formatting.YELLOW);
+            return;
+        }
         s.wins++;
         s.streak++;
         Practice.record(p, s, s.streak);
@@ -202,6 +264,13 @@ final class Brain {
         Practice.sparks(w, s, ParticleTypes.TOTEM_OF_UNDYING, 60);
         Practice.bar(p, "Round won!   You " + s.wins + " - " + s.losses + " Bot", Formatting.GREEN);
         s.resetIn = 40;
+        if (Practice.setting(s.player, "free")) { // endless: it gets straight back up
+            s.resetIn = 0;
+            hp = 20;
+            heals += 3;
+            meals += 3;
+            totems = has(s.kit, Items.TOTEM_OF_UNDYING) ? s.diff : 0;
+        }
     }
 
     private boolean canSee(ServerWorld w, MannequinEntity bot, Vec3d to) {
@@ -246,12 +315,12 @@ final class Brain {
         ServerPlayerEntity p = w.getServer().getPlayerManager().getPlayer(s.player);
         if (p == null) return;
         double fx = bot.getX() - s.center.getX() - 0.5, fz = bot.getZ() - s.center.getZ() - 0.5;
-        if (bot.getY() < Practice.FLOOR - 2 || Math.max(Math.abs(fx), Math.abs(fz)) > s.arena + 1) Practice.placeBot(s);
+        if (bot.getY() < Practice.FLOOR - 12 || Math.max(Math.abs(fx), Math.abs(fz)) > s.arena + 1) Practice.placeBot(s);
         if (s.npc() || s.layout > 0 || s.resetIn > 0) {
             return;
         }
         time++;
-        Skill skill = SKILLS[Math.min(2, s.diff)];
+        Skill skill = skill(s);
 
         // it sees you a reaction time late
         seen.add(new Vec3d(p.getX(), p.getY(), p.getZ()));
@@ -265,12 +334,15 @@ final class Brain {
         if (webCool > 0) webCool--;
         if (lavaCool > 0) lavaCool--;
         if (critCool > 0) critCool--;
+        if (rangedCool > 0) rangedCool--;
+        if (boomCool > 0) boomCool--;
+        if (maceCool > 0) maceCool--;
+        if (digCool > 0) digCool--;
         if (backOff > 0) backOff--;
         high = p.isOnGround() && p.getY() - bot.getY() >= 2.8 ? high + 1 : 0;
-        float aim = face(bot, at, 12 + s.diff * 11);
+        float aim = face(bot, at, skill.turn);
         // opens a fight by potting up, like you would
-        if (!buffed && time > 4 && s.diff > 0 && (s.mode == Practice.Mode.SMP || s.mode == Practice.Mode.NETHPOT
-            || s.mode == Practice.Mode.POTPVP || s.mode == Practice.Mode.CARTPVP || s.mode == Practice.Mode.SPEARPVP)) {
+        if (!buffed && time > 4 && s.diff > 0 && (splash(s.kit, "strength") || splash(s.kit, "swiftness"))) {
             buffed = true;
             noise(w, bot, SoundEvents.ENTITY_SPLASH_POTION_BREAK, 1);
             w.spawnParticles(ParticleTypes.HAPPY_VILLAGER, bot.getX(), bot.getY() + 1, bot.getZ(), 14, 0.4, 0.7, 0.4, 0);
@@ -341,7 +413,7 @@ final class Brain {
             timer = 32; // eating takes as long as it takes you
         }
         if (state == State.EAT) {
-            boolean pot = s.mode == Practice.Mode.NETHPOT && !snack;
+            boolean pot = potted && !snack;
             if (!ready) {
                 ready = true;
                 if (pot) {
@@ -376,8 +448,29 @@ final class Brain {
             }
         }
 
+        // creepers near either of you light up, whoever spawned them
+        if (s.mode == Practice.Mode.CREEPER && time % 5 == 0) {
+            for (var creeper : w.getEntitiesByClass(net.minecraft.entity.mob.CreeperEntity.class, Practice.box(s), c -> !c.isIgnited())) {
+                if (creeper.distanceTo(bot) < 3 || creeper.distanceTo(p) < 3) creeper.ignite();
+            }
+        }
+        if (s.mode == Practice.Mode.CREEPER && state == State.FIGHT && boomCool == 0 && flat < 9 && creep(w, s, skill, at)) return;
         // cart duels: rail, cart, then light it - slow enough to walk out of
-        if (s.mode == Practice.Mode.CARTPVP && state == State.FIGHT && carts(w, s, skill, at, flat)) return;
+        if ((s.mode == Practice.Mode.CARTPVP || s.kit.values().stream().anyMatch(i -> i.isOf(Items.TNT_MINECART)) && s.diff > 1)
+            && state == State.FIGHT && carts(w, s, skill, at, flat)) return;
+        if (s.mode == Practice.Mode.CRYSTALPVP && state == State.FIGHT && crystals(w, s, skill, at, flat)) return;
+        // mole: you're under it, so it digs down to you
+        if (s.mode == Practice.Mode.MOLE && state == State.FIGHT && flat < 3 && at.y < bot.getY() - 1.5 && digCool == 0) {
+            BlockPos under = bot.getBlockPos().down();
+            if (w.getBlockState(under).getHardness(w, under) >= 0 && !w.getBlockState(under).isAir()) {
+                digCool = 6 + skill.react;
+                wield(s, first(s.kit, i -> i.isIn(ItemTags.SHOVELS)));
+                bot.swingHand(Hand.MAIN_HAND, true);
+                w.breakBlock(under, false);
+                return;
+            }
+        }
+        if (ranged(w, s, p, skill, at, flat)) return;
 
         // throw a pearl to close a long gap
         if (pearls > 0 && s.diff > 0 && allowed(s, "botpearl") && state == State.FIGHT && flat > 13 && pearlWait == 0) pearlWait = 12 + skill.react;
@@ -400,7 +493,7 @@ final class Brain {
         }
 
         // spear mace: lunge across the gap
-        if (s.mode == Practice.Mode.SPEARPVP && state == State.FIGHT && s.diff > 0 && critCool == 0 && bot.isOnGround()
+        if (has(s.kit, Items.NETHERITE_SPEAR) && state == State.FIGHT && s.diff > 0 && critCool == 0 && bot.isOnGround()
             && flat > 4.5 && flat < 11 && canSee(w, bot, p.getEyePos()) && time - lastHit > 10) {
             critCool = 90 - s.diff * 20;
             hold(s, w, "netherite_spear");
@@ -411,8 +504,36 @@ final class Brain {
             return;
         }
 
+        // wind charge up, come down with the mace
+        if (s.diff >= 2 && !smashing && maceCool == 0 && state == State.FIGHT && bot.isOnGround() && flat < 5 && !s.shieldOn
+            && has(s.kit, Items.MACE) && has(s.kit, Items.WIND_CHARGE)) {
+            maceCool = 260 - s.diff * 50;
+            smashing = true;
+            noise(w, bot, SoundEvents.ENTITY_WIND_CHARGE_WIND_BURST.value(), 1);
+            bot.swingHand(Hand.MAIN_HAND, true);
+            bot.setVelocity(x / flat * 0.25, 1.0, z / flat * 0.25);
+            return;
+        }
+        if (smashing) {
+            wield(s, first(s.kit, i -> i.isOf(Items.MACE)));
+            Vec3d v = bot.getVelocity();
+            if (bot.isOnGround() && v.y <= 0) smashing = false;
+            else {
+                bot.setVelocity(x / flat * Math.min(0.28, flat / 8), v.y, z / flat * Math.min(0.28, flat / 8));
+                if (v.y < -0.2 && distance(bot, p) <= skill.reach && canSee(w, bot, p.getEyePos())) {
+                    smashing = false;
+                    bot.swingHand(Hand.MAIN_HAND, true);
+                    noise(w, bot, SoundEvents.ITEM_MACE_SMASH_AIR, 1);
+                    p.damage(w, source(w, new Vec3d(bot.getX(), bot.getY(), bot.getZ())), 22);
+                    swing = skill.swing;
+                }
+                return;
+            }
+        }
+
+        boolean shieldKit = has(s.kit, Items.SHIELD);
         // shield: when you close in, crouched behind it
-        if (shields(s.mode) && state == State.FIGHT) {
+        if (shieldKit && state == State.FIGHT) {
             if (shield > 0 && --shield == 0) Practice.raiseShield(s, false);
             else if (shield == 0 && shieldCool == 0 && flat < 4.5 && time - lastHit > 12 && RNG.nextInt(14) == 0) {
                 shieldCool = 45 + RNG.nextInt(40);
@@ -425,8 +546,8 @@ final class Brain {
         }
 
         // web or lava, only where its hand could really reach
-        if (webs(s.mode) && allowed(s, "botweb") && state == State.FIGHT && !s.shieldOn && p.isOnGround()) {
-            if (webCool == 0) {
+        if (allowed(s, "botweb") && state == State.FIGHT && !s.shieldOn) {
+            if (webCool == 0 && has(s.kit, Items.COBWEB) && p.isOnGround()) {
                 webCool = 100 + RNG.nextInt(90) - s.diff * 15;
                 if (RNG.nextDouble() < skill.web) {
                     BlockPos spot = target(w, bot, at, (1 - skill.accuracy) * 3);
@@ -438,7 +559,7 @@ final class Brain {
                 }
             }
             if (lavas > 0 && s.diff > 0 && lavaCool == 0 && lava == null && flat > 1.5) {
-                lavaCool = 160 - s.diff * 30;
+                lavaCool = 150 - s.diff * 30;
                 BlockPos spot = target(w, bot, at, (1 - skill.accuracy) * 2);
                 if (spot != null) {
                     lavas--;
@@ -455,23 +576,134 @@ final class Brain {
         if (!climbing) move(w, s, skill, p, at, flat, inLava);
         bot.setPose(EntityPose.STANDING);
 
+        watchdog(w, s, bot, at, flat);
+
         // swing
         if (state == State.FIGHT && !climbing && pearlWait == 0) {
-            boolean breaker = p.isBlocking() && s.diff > 0 && shields(s.mode) && s.mode != Practice.Mode.CARTPVP;
-            if (swing < 5) hold(s, w, breaker ? (diamond(s) ? "diamond_axe" : "netherite_axe") : weapon(s));
+            boolean breaker = p.isBlocking() && s.diff > 0 && has(s.kit, Items.SHIELD);
+            ItemStack blade = weapon(s.kit, s.mode == Practice.Mode.AXE);
+            if (breaker) blade = first(s.kit, i -> i.isIn(ItemTags.AXES));
+            if (swing < 5) wield(s, blade.isEmpty() ? weapon(s.kit, false) : blade);
             // jump first so that the hit lands on the way down
-            if (swing == 6 && critCool == 0 && allowed(s, "botcrit") && bot.isOnGround() && flat < skill.reach + 1 && !s.shieldOn
-                && RNG.nextDouble() < skill.crit) {
-                critCool = 50;
+            if (swing == 6 && critCool == 0 && !sprintReady && allowed(s, "botcrit") && bot.isOnGround() && flat < skill.reach + 1
+                && !s.shieldOn && RNG.nextDouble() < skill.crit) {
+                critCool = s.diff >= 2 ? 24 : 50;
                 critPlan = true;
                 jump(bot, s);
             }
             if (swing == 0 && !s.shieldOn) {
                 boolean falling = !bot.isOnGround() && bot.getVelocity().y < 0;
                 if (critPlan && !falling && !bot.isOnGround()) return; // still going up
-                if (aim < 20 && backOff == 0 && distance(bot, p) <= skill.reach && canSee(w, bot, p.getEyePos())) attack(w, s, p, skill, falling);
+                // never wastes a hit while you can't be hurt yet
+                if (aim < 20 && backOff == 0 && (s.diff < 2 || p.timeUntilRegen <= 10) && distance(bot, p) <= skill.reach
+                    && canSee(w, bot, p.getEyePos())) attack(w, s, p, skill, falling);
             }
         }
+    }
+
+    /** standing around doing nothing: hop, find another way, and if all else fails step closer */
+    private void watchdog(ServerWorld w, Practice.Session s, MannequinEntity bot, Vec3d at, double flat) {
+        if (time % 30 != 0 || state != State.FIGHT) return;
+        Vec3d here = new Vec3d(bot.getX(), bot.getY(), bot.getZ());
+        if (stuckAt != null && flat > 3.5 && stuckAt.squaredDistanceTo(here) < 0.6) {
+            strikes++;
+            path = List.of();
+            goal = null;
+            s.strafe = -s.strafe;
+            if (bot.isOnGround()) jump(bot, s);
+            if (strikes >= 3) {
+                Vec3d to = at.add((here.x - at.x) / flat * 3, 0, (here.z - at.z) / flat * 3);
+                if (Paths.standable(w, BlockPos.ofFloored(to.x, to.y + 0.1, to.z))) {
+                    bot.refreshPositionAndAngles(to.x, to.y, to.z, bot.getYaw(), bot.getPitch());
+                }
+                strikes = 0;
+            }
+        } else strikes = 0;
+        stuckAt = here;
+    }
+
+    private boolean ranged(ServerWorld w, Practice.Session s, ServerPlayerEntity p, Skill skill, Vec3d at, double flat) {
+        MannequinEntity bot = s.bot;
+        if (ranged.isEmpty() || s.diff == 0 || state != State.FIGHT) return false;
+        if (draw == 0) {
+            if (rangedCool > 0 || flat < 7 || !canSee(w, bot, p.getEyePos())) return false;
+            draw = 24 - s.diff * 5;
+            wield(s, ranged);
+            bot.setCurrentHand(Hand.MAIN_HAND);
+            return true;
+        }
+        if (--draw > 0) return true;
+        bot.clearActiveItem();
+        rangedCool = 110 - s.diff * 25;
+        Vec3d eye = bot.getEyePos();
+        Vec3d look = bot.getRotationVector();
+        double speed = 3.0, ticks = flat / speed;
+        // leads the shot with where you are heading
+        Vec3d was = seen.peekFirst() == null ? at : seen.peekFirst();
+        Vec3d lead = s.diff >= 2 ? at.subtract(was).multiply((ticks + skill.react) / Math.max(1, skill.react)) : Vec3d.ZERO;
+        Vec3d to = at.add(lead.x, 1.0 + 0.025 * ticks * ticks, lead.z).subtract(eye);
+        Vec3d from = eye.add(look.x * 1.2, -0.1, look.z * 1.2);
+        net.minecraft.entity.projectile.PersistentProjectileEntity shot = ranged.isOf(Items.TRIDENT)
+            ? new net.minecraft.entity.projectile.TridentEntity(w, from.x, from.y, from.z, ranged.copy())
+            : new net.minecraft.entity.projectile.ArrowEntity(w, from.x, from.y, from.z, new ItemStack(Items.ARROW), ranged.copy());
+        shot.pickupType = net.minecraft.entity.projectile.PersistentProjectileEntity.PickupPermission.DISALLOWED;
+        shot.setVelocity(to.x, to.y, to.z, (float) speed, (float) ((1 - skill.accuracy) * 9));
+        w.spawnEntity(shot);
+        bot.swingHand(Hand.MAIN_HAND, true);
+        noise(w, bot, ranged.isOf(Items.CROSSBOW) ? SoundEvents.ITEM_CROSSBOW_SHOOT : SoundEvents.ENTITY_ARROW_SHOOT, 1);
+        return true;
+    }
+
+    private boolean creep(ServerWorld w, Practice.Session s, Skill skill, Vec3d at) {
+        BlockPos spot = target(w, s.bot, at, (1 - skill.accuracy) * 4);
+        if (spot == null) return false;
+        var creeper = EntityType.CREEPER.create(w, net.minecraft.entity.SpawnReason.SPAWN_ITEM_USE);
+        if (creeper == null) return false;
+        boomCool = 120 - s.diff * 28;
+        creeper.refreshPositionAndAngles(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0, 0);
+        w.spawnEntity(creeper); // the normal 1.5s fuse from the moment it is lit
+        wield(s, new ItemStack(Items.CREEPER_SPAWN_EGG));
+        s.bot.swingHand(Hand.MAIN_HAND, true);
+        swing = 8;
+        return true;
+    }
+
+    private net.minecraft.entity.decoration.EndCrystalEntity crystal;
+
+    private boolean crystals(ServerWorld w, Practice.Session s, Skill skill, Vec3d at, double flat) {
+        MannequinEntity bot = s.bot;
+        if (boomStep == 0) {
+            if (boomCool > 0 || flat > 5 || flat < 2) return false;
+            BlockPos spot = target(w, bot, at, (1 - skill.accuracy) * 2);
+            if (spot == null) return false;
+            rail = spot;
+            place(w, s, rail, Blocks.OBSIDIAN, "obsidian", SoundEvents.BLOCK_STONE_PLACE);
+            boomStep = skill.react + 5;
+            doubleTap = s.diff >= 2 ? 1 : 0;
+            return true;
+        }
+        boomStep--;
+        if (crystal == null) {
+            if (boomStep <= skill.react + 1) {
+                crystal = new net.minecraft.entity.decoration.EndCrystalEntity(w, rail.getX() + 0.5, rail.getY() + 1, rail.getZ() + 0.5);
+                crystal.setShowBottom(false);
+                w.spawnEntity(crystal);
+                hold(s, w, "end_crystal");
+                bot.swingHand(Hand.MAIN_HAND, true);
+                boomStep = skill.react + 3;
+            }
+            return true;
+        }
+        if (boomStep == 0) {
+            Vec3d boom = new Vec3d(crystal.getX(), crystal.getY(), crystal.getZ());
+            crystal.discard();
+            crystal = null;
+            bot.swingHand(Hand.MAIN_HAND, true);
+            w.createExplosion(null, boom.x, boom.y, boom.z, 3.5f + s.diff * 0.5f, false, World.ExplosionSourceType.TNT);
+            if (doubleTap-- > 0) boomStep = 4; // d-tap: a second crystal on the same block
+            else boomCool = 100 - s.diff * 25;
+        }
+        return true;
     }
 
     private void retreat(Practice.Session s, boolean forFood) {
@@ -493,7 +725,7 @@ final class Brain {
         if (regen > 0 && --regen % 25 == 0) hp = Math.min(20, hp + 1);
         if (hp >= 20 || hp <= 0) return;
         boolean full = food >= 20 && saturation > 0;
-        if (uhc) return; // no natural regeneration
+        if (noRegen) return; // UHC, sword, or a kit with no food
         if (food >= 18 && time % (full ? 20 : 80) == 0) {
             hp = Math.min(20, hp + 1);
             exhaustion += 5;
@@ -508,6 +740,7 @@ final class Brain {
 
     /** pillars up after you when you're standing somewhere high */
     private boolean build(ServerWorld w, Practice.Session s, ServerPlayerEntity p, Vec3d at, double flat) {
+        if (smashing) return false;
         MannequinEntity bot = s.bot;
         double up = at.y - bot.getY();
         if (base == null) {
@@ -539,7 +772,8 @@ final class Brain {
             return;
         }
         // while knocked back it has no control
-        if (time - lastHit <= (s.diff == 2 ? 5 : 8)) return;
+        if (time - lastHit <= skill.recover) return;
+        if (bot.isTouchingWater()) bot.setVelocity(bot.getVelocity().add(0, 0.05, 0));
         if (inLava) {
             double cx = s.center.getX() + 0.5 - bot.getX(), cz = s.center.getZ() + 0.5 - bot.getZ(), d = Math.max(1, Math.hypot(cx, cz));
             bot.setVelocity(cx / d * 0.15, 0.25, cz / d * 0.15);
@@ -589,11 +823,15 @@ final class Brain {
         else if (!fleeing) {
             if (s.shieldOn) speed *= 0.35;
             forward = backOff > 0 ? -0.8 : flat > skill.reach - 0.3 ? 1 : flat < 1.8 ? -0.6 : 0.1;
-            // w-tap: a tiny stop right after a swing
-            if (swing > skill.swing - 3 && skill.react < 10) forward = -0.2;
-            side = flat < 5.5 && s.diff > 0 ? s.strafe * (s.diff == 2 ? 0.9 : 0.5) : 0;
+            // w-tap stops, s-tap steps back; either way the next hit is a sprint hit again
+            if (tapTicks > 0) {
+                forward = sTap ? -1 : 0;
+                if (--tapTicks == 0) sprintReady = true;
+            }
+            if (flat > 4.5) sprintReady = true;
+            side = flat < 5.5 && s.diff > 0 ? s.strafe * (s.diff >= 2 ? 0.8 : 0.5) : 0;
         }
-        if (RNG.nextInt(s.diff == 2 ? 16 : 30) == 0) s.strafe = -s.strafe;
+        if (RNG.nextInt(s.diff >= 2 ? 14 : 30) == 0) s.strafe = -s.strafe;
         double vx = (dx * forward - dz * side) * speed, vz = (dz * forward + dx * side) * speed;
         // don't strafe off the edge
         if (w.getBlockState(BlockPos.ofFloored(here.x + vx * 4, here.y - 1, here.z + vz * 4)).isAir()
@@ -631,10 +869,11 @@ final class Brain {
         bot.swingHand(Hand.MAIN_HAND, true);
         exhaustion += 0.1f;
         if (RNG.nextDouble() > skill.accuracy) { // a whiff
+            swing = 10;
             noise(w, bot, SoundEvents.ENTITY_PLAYER_ATTACK_NODAMAGE, 1);
             return;
         }
-        float damage = 9 + s.diff * 1.5f;
+        float damage = 9 + Math.min(2, s.diff) * 1.5f;
         if (buffed) damage *= 1.15f;
         if (s.mode == Practice.Mode.AXE) damage *= 1.3f;
         if (crit) damage *= 1.5f;
@@ -652,13 +891,20 @@ final class Brain {
         if (crit) {
             noise(w, bot, SoundEvents.ENTITY_PLAYER_ATTACK_CRIT, 1);
             w.spawnParticles(ParticleTypes.CRIT, p.getX(), p.getY() + 1.2, p.getZ(), 16, 0.3, 0.4, 0.3, 0.2);
-        } else {
-            noise(w, bot, SoundEvents.ENTITY_PLAYER_ATTACK_STRONG, 1);
-            if (s.diff > 0 && RNG.nextDouble() < skill.accuracy - 0.4) { // sprint hit: extra knockback
-                p.takeKnockback(0.45, bot.getX() - p.getX(), bot.getZ() - p.getZ());
-                p.networkHandler.sendPacket(new EntityVelocityUpdateS2CPacket(p));
-            }
+        } else if (sprintReady && s.diff > 0) { // sprint hit: extra knockback
+            sprintReady = false;
+            noise(w, bot, SoundEvents.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1);
+            p.takeKnockback(0.5, bot.getX() - p.getX(), bot.getZ() - p.getZ());
+            p.networkHandler.sendPacket(new EntityVelocityUpdateS2CPacket(p));
+        } else noise(w, bot, SoundEvents.ENTITY_PLAYER_ATTACK_STRONG, 1);
+        if (!sprintReady && RNG.nextDouble() < skill.tap) { // reset the sprint
+            sTap = s.diff >= 2 && RNG.nextInt(3) == 0;
+            tapTicks = s.diff >= 2 ? 3 : 5;
+        } else if (!sprintReady) {
+            tapTicks = 14; // a slower player takes a while to sprint again
+            sTap = false;
         }
+        if (s.diff >= 2 && RNG.nextDouble() < 0.4) s.strafe = -s.strafe; // a-d tapping
     }
 
     /** a hit with a position but no mob, so world difficulty (even peaceful) doesn't change it */
@@ -698,9 +944,10 @@ final class Brain {
             Vec3d boom = new Vec3d(cart.getX(), cart.getY(), cart.getZ());
             cart.discard();
             cart = null;
+            var type = Arenas.field(s.map) != null ? World.ExplosionSourceType.TNT : World.ExplosionSourceType.NONE;
             Practice.set(w, rail, Blocks.AIR.getDefaultState());
             // no block damage
-            w.createExplosion(null, boom.x, boom.y + 0.3, boom.z, 3.0f + s.diff * 0.5f, World.ExplosionSourceType.NONE);
+            w.createExplosion(null, boom.x, boom.y + 0.3, boom.z, 3.0f + s.diff * 0.5f, type);
             cartCool = 160 - s.diff * 30;
         }
         return true;

@@ -30,7 +30,7 @@ public final class PracticeScreen extends GradientScreen {
     private static final String[][] SETTINGS = {
         {"nofall", "No fall damage"}, {"god", "Take no damage"}, {"fkey", "F resets"},
         {"maps", "Random maps"}, {"layout", "10s layout timer"}, {"botcrit", "Bot crits"},
-        {"botweb", "Bot webs and lava"}, {"botbuild", "Bot builds up"}, {"botpearl", "Bot pearls"}, {"botheal", "Bot heals"},
+        {"botweb", "Bot webs and lava"}, {"botbuild", "Bot builds up"}, {"botpearl", "Bot pearls"}, {"botheal", "Bot heals"}, {"free", "Free practice"}
     };
 
     private static int difficulty = 1;
@@ -202,7 +202,10 @@ public final class PracticeScreen extends GradientScreen {
             int row = i / 5, inRow = Math.min(5, n - row * 5);
             int x = (W - (inRow * 82 - 4)) / 2 + (i % 5) * 82, y = 38 + row * 22;
             String v = chosen.variants()[i];
-            button(g, chosen.id() + v, chosen.labels()[i], x, y, 78, 18, v.equals(variant), () -> variant = v);
+            button(g, chosen.id() + v, chosen.labels()[i], x, y, 78, 18, v.equals(variant), () -> {
+                variant = v;
+                if (v.equals("custom")) send("util|kit|-|-");
+            });
         }
 
         String[] maps = Catalog.maps(chosen.id());
@@ -216,12 +219,12 @@ public final class PracticeScreen extends GradientScreen {
             }
         }
 
-        int levels = chosen.pvp() ? 4 : 3;
+        int levels = chosen.pvp() ? 5 : 3;
         if (Catalog.levels(chosen.id())) {
             g.drawCenteredTextWithShadow(textRenderer, "Difficulty", W / 2, 148, 0xFFB9BCD6);
             for (int i = 0; i < levels; i++) {
                 int level = i;
-                button(g, "diff" + i, Catalog.DIFFICULTIES[i], (W - (levels * 84 - 4)) / 2 + i * 84, 160, 80, 22,
+                button(g, "diff" + i, Catalog.DIFFICULTIES[i], (W - (levels * 68 - 4)) / 2 + i * 68, 160, 64, 22,
                     Math.min(difficulty, levels - 1) == i, () -> difficulty = level);
             }
         }
@@ -258,8 +261,10 @@ public final class PracticeScreen extends GradientScreen {
                     new com.scriptedsmp.Net.Pick("set|" + SETTINGS[k][0] + "|" + (on[k] ? 1 : 0) + "|-"));
             });
         }
-        button(g, "stats", "My records", 100, 202, 108, 22, false, () -> send("util|stats|-|-"));
-        button(g, "layout", "Reset layouts", 212, 202, 108, 22, false, () -> send("util|layout|-|-"));
+        button(g, "kit", "Custom kit", 340, 6, 74, 16, false, () -> send("util|kit|-|-"));
+        button(g, "twist", "Twists", 276, 6, 60, 16, false, () -> send("util|twist|-|-"));
+        button(g, "stats", "My records", 100, 230, 108, 22, false, () -> send("util|stats|-|-"));
+        button(g, "layout", "Reset layouts", 212, 230, 108, 22, false, () -> send("util|layout|-|-"));
         g.drawCenteredTextWithShadow(textRenderer, "Rebind reset: Controls > Swap Item With Offhand", W / 2, 234, 0xFFB9BCD6);
     }
 }

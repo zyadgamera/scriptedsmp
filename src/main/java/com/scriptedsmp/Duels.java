@@ -38,7 +38,7 @@ public final class Duels {
         boolean done;
     }
 
-    private record Invite(UUID from, Practice.Mode kit, long until) {}
+    private record Invite(UUID from, Practice.Mode kit, String variant, long until) {}
 
     private static final List<Match> MATCHES = new ArrayList<>();
     private static final Map<UUID, Invite> INVITES = new HashMap<>(); // keyed by who was asked
@@ -48,6 +48,11 @@ public final class Duels {
     private static Match match(UUID id) {
         for (Match m : MATCHES) if (id.equals(m.players[0]) || id.equals(m.players[1])) return m;
         return null;
+    }
+
+    static boolean digs(Vec3d at) {
+        for (Match m : MATCHES) if (Practice.near(m.arena.center, at) && Arenas.field(m.arena.map) != null) return true;
+        return false;
     }
 
     static boolean protects(Vec3d at) {
@@ -88,6 +93,8 @@ public final class Duels {
         ServerPlayerEntity other = server.getPlayerManager().getPlayer(name);
         Practice.Mode mode = null;
         for (Practice.Mode m : Practice.Mode.values()) if (m.id.equals(kit) && (m.duel() || m.friendOnly())) mode = m;
+        String variant = "netherite";
+        if (mode == null && List.of(Catalog.entry("kit").variants()).contains(kit)) { mode = Practice.Mode.KIT; variant = kit; }
         if (other == null || other == p || mode == null) {
             say(p, "Pick someone else who is online.", Formatting.RED);
             return 0;
@@ -96,7 +103,7 @@ public final class Duels {
             say(p, "One of you is already in a duel.", Formatting.RED);
             return 0;
         }
-        INVITES.put(other.getUuid(), new Invite(p.getUuid(), mode, System.currentTimeMillis() + 60_000));
+        INVITES.put(other.getUuid(), new Invite(p.getUuid(), mode, variant, System.currentTimeMillis() + 60_000));
         String kitName = kit;
         for (String[] k : Catalog.DUEL_KITS) if (k[0].equals(kit)) kitName = k[1];
         say(p, "Sent " + name + " a " + kitName + " duel.", Formatting.GREEN);
@@ -119,11 +126,11 @@ public final class Duels {
             say(p, "No duel to accept.", Formatting.RED);
             return 0;
         }
-        start(server, from, p, invite.kit);
+        start(server, from, p, invite.kit, invite.variant);
         return 1;
     }
 
-    private static void start(MinecraftServer server, ServerPlayerEntity a, ServerPlayerEntity b, Practice.Mode kit) {
+    private static void start(MinecraftServer server, ServerPlayerEntity a, ServerPlayerEntity b, Practice.Mode kit, String variant) {
         ServerWorld w = server.getOverworld();
         ServerPlayerEntity[] both = {a, b};
         for (ServerPlayerEntity p : both) {
@@ -138,7 +145,8 @@ public final class Duels {
         }
         Practice.Session s = new Practice.Session();
         s.mode = kit;
-        s.variant = "netherite";
+        s.variant = variant;
+        s.twist = Twists.of(a.getUuid()); // the challenger picks the rules
         s.slot = 40;
         for (boolean taken = true; taken; ) {
             taken = false;
@@ -167,6 +175,8 @@ public final class Duels {
             p.getHungerManager().setFoodLevel(20);
             p.getHungerManager().setSaturationLevel(5);
             Practice.kit(p, w, s);
+            Twists.apply(p, s.twist);
+            p.setHealth(p.getMaxHealth());
             say(p, "Duel on " + s.map + ". /duel leave to give up.", Formatting.AQUA);
         }
         MATCHES.add(match);
@@ -230,10 +240,15 @@ public final class Duels {
                     p.getHungerManager().setSaturationLevel(0);
                 }
                 BlockPos c = m.arena.center;
-                if (p.getEntityWorld() != w || p.getY() < Practice.FLOOR - 8 || p.squaredDistanceTo(c.getX(), p.getY(), c.getZ()) > 80 * 80) {
+                if (p.getEntityWorld() != w || p.getY() < Practice.FLOOR - 14 || p.squaredDistanceTo(c.getX(), p.getY(), c.getZ()) > 100 * 100) {
                     lose(server, m, id);
                     break;
                 }
+            }
+            if (m.countdown <= 0) {
+                m.arena.age++;
+                Twists.tick(w, m.arena.twist, m.arena.age, m.arena.arena, m.arena.center,
+                    server.getPlayerManager().getPlayer(m.players[0]), server.getPlayerManager().getPlayer(m.players[1]));
             }
             for (ItemEntity item : w.getEntitiesByClass(ItemEntity.class, Practice.box(m.arena), e -> e.getItemAge() > 1200)) item.discard();
         }

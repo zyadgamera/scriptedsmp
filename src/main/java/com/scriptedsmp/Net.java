@@ -48,6 +48,8 @@ public final class Net {
                         case "stats" -> Practice.stats(p);
                         case "layout" -> Practice.resetLayouts(p);
                         case "step" -> StepBlock.menu(p);
+                        case "kit" -> CustomKit.open(p);
+                        case "twist" -> Twists.menu(p);
                         default -> { }
                     }
                 }

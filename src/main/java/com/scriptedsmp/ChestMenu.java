@@ -24,7 +24,7 @@ import java.util.Map;
 /** The menus for people without the mod on their computer: a chest you click in. Nothing can be taken out. */
 final class ChestMenu {
 
-    private static final class Page {
+    static final class Page {
         final SimpleInventory items = new SimpleInventory(54);
         final Map<Integer, Runnable> actions = new HashMap<>();
 
@@ -35,6 +35,11 @@ final class ChestMenu {
                 Text.literal(help).styled(s -> s.withItalic(false).withColor(Formatting.GRAY)))));
             if (glow) stack.set(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
             items.setStack(slot, stack);
+            if (action != null) actions.put(slot, action);
+        }
+
+        void put(int slot, ItemStack stack, Runnable action) {
+            items.setStack(slot, stack.copy());
             if (action != null) actions.put(slot, action);
         }
 
@@ -59,6 +64,8 @@ final class ChestMenu {
     static void practice(ServerPlayerEntity p) {
         Page page = new Page();
         int pvp = 0, drill = 18;
+        page.add(52, "anvil", "Custom kit", "Build your own", true, () -> CustomKit.open(p));
+        page.add(53, "ender_eye", "Twists", "Crazy rules", true, () -> Twists.menu(p));
         for (Catalog.Entry e : Catalog.MODES) {
             page.add(e.pvp() ? pvp++ : drill++, e.icon(), e.title(), e.help(), false,
                 () -> mode(p, e, e.variants().length == 0 ? "" : e.variants()[0], "random", 1));
@@ -66,17 +73,25 @@ final class ChestMenu {
         page.add(45, "barrier", "Stop practice", "", false, () -> { p.closeHandledScreen(); Practice.pick(p, "stop", "", ""); });
         page.add(46, "book", "My records", "", false, () -> { p.closeHandledScreen(); Practice.stats(p); });
         page.add(47, "grass_block", "Step Block", "Party game", false, () -> StepBlock.menu(p));
+        page.add(48, "comparator", "Settings", "Free practice, bot abilities...", false, () -> settings(p));
+        page.show(p, "Practice  (top: PvP, below: drills)");
+    }
+
+    private static void settings(ServerPlayerEntity p) {
+        Page page = new Page();
         String[][] settings = {{"nofall", "No fall damage"}, {"god", "Take no damage"}, {"fkey", "F resets"}, {"maps", "Random maps"}, {"layout", "10s layout timer"},
-            {"botcrit", "Bot crits"}, {"botweb", "Bot webs and lava"}, {"botbuild", "Bot builds up"}, {"botpearl", "Bot pearls"}, {"botheal", "Bot heals"}};
+            {"botcrit", "Bot crits"}, {"botweb", "Bot webs and lava"}, {"botbuild", "Bot builds up"}, {"botpearl", "Bot pearls"}, {"botheal", "Bot heals"},
+            {"free", "Free practice (endless)"}};
         for (int i = 0; i < settings.length; i++) {
             String key = settings[i][0];
             boolean on = Practice.setting(p.getUuid(), key);
-            page.add(i < 5 ? 49 + i : 36 + i - 5, on ? "lime_dye" : "gray_dye", settings[i][1] + (on ? ": ON" : ": OFF"), "Click to change", on, () -> {
+            page.add(10 + i + i / 7 * 2, on ? "lime_dye" : "gray_dye", settings[i][1] + (on ? ": ON" : ": OFF"), "Click to change", on, () -> {
                 Practice.set(p.getUuid(), key, !on);
-                practice(p);
+                settings(p);
             });
         }
-        page.show(p, "Practice  (top: PvP, below: drills)");
+        page.add(45, "arrow", "Back", "", false, () -> practice(p));
+        page.show(p, "Settings");
     }
 
     private static void mode(ServerPlayerEntity p, Catalog.Entry e, String variant, String map, int diff) {
@@ -84,7 +99,10 @@ final class ChestMenu {
         String[] variants = e.variants();
         for (int i = 0; i < variants.length; i++) {
             String v = variants[i];
-            page.add(i, e.icon(), e.labels()[i], "", v.equals(variant), () -> mode(p, e, v, map, diff));
+            page.add(i, e.icon(), e.labels()[i], "", v.equals(variant), () -> {
+                if (v.equals("custom")) CustomKit.open(p);
+                else mode(p, e, v, map, diff);
+            });
         }
         String[] maps = Catalog.maps(e.id());
         if (maps.length > 1) {
@@ -94,10 +112,10 @@ final class ChestMenu {
             }
         }
         if (Catalog.levels(e.id())) {
-            String[] wool = {"lime_wool", "yellow_wool", "red_wool", "white_wool"};
-            for (int i = 0; i < (e.pvp() ? 4 : 3); i++) {
+            String[] wool = {"lime_wool", "yellow_wool", "red_wool", "black_wool", "white_wool"};
+            for (int i = 0; i < (e.pvp() ? 5 : 3); i++) {
                 int level = i;
-                page.add(29 + i, wool[i], Catalog.DIFFICULTIES[i], "", diff == i, () -> mode(p, e, variant, map, level));
+                page.add((e.pvp() ? 29 : 30) + i, wool[i], Catalog.DIFFICULTIES[i], "", diff == i, () -> mode(p, e, variant, map, level));
             }
         }
         page.add(45, "arrow", "Back", "", false, () -> practice(p));

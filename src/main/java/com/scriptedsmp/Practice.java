@@ -95,7 +95,8 @@ public final class Practice {
 
 
     enum Mode {
-        SMP("smp"), AXE("axe"), SWORDPVP("swordpvp"), NETHPOT("nethpot"), POTPVP("potpvp"), SPEARPVP("spearpvp"), UHC("uhc"), CARTPVP("cartpvp"),
+        SMP("smp"), AXE("axe"), SWORDPVP("swordpvp"), NETHPOT("nethpot"), POTPVP("potpvp"), SPEARPVP("spearpvp"), UHC("uhc"),
+        CRYSTALPVP("crystalpvp"), CREEPER("creeper"), TRIDENT("trident"), MOLE("mole"), KIT("kit"), CARTPVP("cartpvp"),
         MACEPVP("macepvp"), ELYPVP("elypvp"), SWORD("sword"), STUNSLAM("stunslam"), STUNWEB("stunweb"), DIVEBOMB("divebomb"),
         LUNGEMACE("lungemace"), LUNGERACE("lungerace"), CART("cart"), CRYSTAL("crystal"), ANCHOR("anchor"),
         BOW("bow"), MLG("mlg"), TOTEM("totem"), PEARL("pearl"), RUSH("rush");
@@ -132,7 +133,10 @@ public final class Practice {
         UUID player;
         Mode mode;
         boolean hard;
-        int diff;                          // 0 easy, 1 normal, 2 hard
+        int diff;                          // 0 easy, 1 normal, 2 hard, 3 god, 4 npc
+        Map<Integer, ItemStack> kit = Map.of(); // the fighting kit, which the bot wears too
+        String twist = "none";
+        net.minecraft.world.Difficulty was;  // world difficulty before creeper pvp
         String variant = "";
         int cartWait;                      // ticks without a TNT cart
         boolean flew;                      // divebomb: has been in the air this round
@@ -147,7 +151,7 @@ public final class Practice {
         final List<BlockPos> placed = new ArrayList<>(); // webs and rails the bot put down
         int again;                         // ticks until a finished run restarts
         int combo, lastBoom = -100;        // crystal combo
-        boolean npc() { return diff == 3; }
+        boolean npc() { return diff == 4; }
         boolean lit;                       // lighting has been sent after building
         int litAt = -1;
         int slot;
@@ -199,7 +203,7 @@ public final class Practice {
             LiteralArgumentBuilder<ServerCommandSource> node = CommandManager.literal(m.id)
                 .executes(ctx -> start(ctx.getSource().getPlayerOrThrow(), m, 0, ""));
             boolean levels = Catalog.levels(m.id);
-            for (int d = 0; d < (levels ? 4 : 0); d++) {
+            for (int d = 0; d < (levels ? 5 : 0); d++) {
                 int level = d;
                 node.then(CommandManager.literal(Catalog.DIFFICULTIES[d].toLowerCase())
                     .executes(ctx -> start(ctx.getSource().getPlayerOrThrow(), m, level, "")));
@@ -207,7 +211,7 @@ public final class Practice {
             for (String variant : Catalog.entry(m.id).variants()) {
                 var choice = CommandManager.literal(variant)
                     .executes(ctx -> start(ctx.getSource().getPlayerOrThrow(), m, 1, variant));
-                for (int d = 0; d < (levels ? 4 : 0); d++) {
+                for (int d = 0; d < (levels ? 5 : 0); d++) {
                     int level = d;
                     choice.then(CommandManager.literal(Catalog.DIFFICULTIES[d].toLowerCase())
                         .executes(ctx -> start(ctx.getSource().getPlayerOrThrow(), m, level, variant)));
@@ -224,6 +228,8 @@ public final class Practice {
                 pick(p, last[0], last[1], last[2]);
                 return 1;
             }))
+            .then(CommandManager.literal("customkit").executes(ctx -> { CustomKit.open(ctx.getSource().getPlayerOrThrow()); return 1; }))
+            .then(CommandManager.literal("twist").executes(ctx -> { Twists.menu(ctx.getSource().getPlayerOrThrow()); return 1; }))
             .then(CommandManager.literal("stats").executes(ctx -> stats(ctx.getSource().getPlayerOrThrow())))
             .then(CommandManager.literal("layout").executes(ctx -> redoLayout(ctx.getSource().getPlayerOrThrow()))
                 .then(CommandManager.literal("reset").executes(ctx -> resetLayouts(ctx.getSource().getPlayerOrThrow()))))
@@ -252,7 +258,7 @@ public final class Practice {
         }
         for (Mode m : Mode.values()) {
             if (!m.id.equals(mode)) continue;
-            int diff = difficulty.matches("[0-3]") ? Integer.parseInt(difficulty) : 1;
+            int diff = difficulty.matches("[0-4]") ? Integer.parseInt(difficulty) : 1;
             start(p, m, diff, variant);
         }
     }
@@ -365,8 +371,8 @@ public final class Practice {
         s.player = p.getUuid();
         s.mode = mode;
         s.diff = diff;
-        s.hard = diff == 2;
-        if (diff == 3 && !mode.duel()) s.diff = 0;
+        s.hard = diff == 2 || diff == 3;
+        if (diff >= 3 && !mode.duel()) s.diff = diff == 4 ? 0 : 2;
         s.variant = variant;
         Set<Integer> used = new HashSet<>();
         for (Session other : SESSIONS.values()) used.add(other.slot);
@@ -391,6 +397,13 @@ public final class Practice {
         p.setHealth(p.getMaxHealth());
         SESSIONS.put(p.getUuid(), s);
         try {
+            String kitName = Kits.name(mode, s.variant);
+            if (kitName != null) s.kit = Kits.load(w, kitName, s.player);
+            if (mode.duel()) s.twist = Twists.of(s.player);
+            if (mode == Mode.CREEPER && w.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) {
+                s.was = w.getDifficulty(); // creepers can't exist on peaceful
+                server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+            }
             buildArena(w, s);
             spawnBot(w, s);
             s.layout = newMode && !mode.equals(Mode.MLG) && setting(p.getUuid(), "layout") ? LAYOUT_TICKS : 0;
@@ -620,6 +633,7 @@ public final class Practice {
     }
 
     static boolean giveBack(ServerPlayerEntity p) {
+        Twists.clear(p);
         Path file = saveFile(p.getUuid());
         if (!Files.exists(file)) return false;
         try {
@@ -668,14 +682,16 @@ public final class Practice {
 
     /** A slot far away from spawn where no mountain reaches into the arena. */
     static BlockPos findSpot(ServerWorld w, int slot) {
+        var generator = w.getChunkManager().getChunkGenerator();
+        var noise = w.getChunkManager().getNoiseConfig();
         for (int row = 0; row < 8; row++) {
             int x = BASE + slot * SPACING;
             int z = BASE + row * SPACING;
             boolean clear = true;
+            // asks the terrain noise for the height, without generating hundreds of chunks
             for (int dx = -64; dx <= 64 && clear; dx += 32) {
                 for (int dz = -64; dz <= 64 && clear; dz += 32) {
-                    w.getChunk((x + dx) >> 4, (z + dz) >> 4);
-                    clear = w.getTopY(Heightmap.Type.WORLD_SURFACE, x + dx, z + dz) < LAVA - 5;
+                    clear = generator.getHeight(x + dx, z + dz, Heightmap.Type.WORLD_SURFACE_WG, w, noise) < LAVA - 5;
                 }
             }
             if (clear) return new BlockPos(x, FLOOR, z);
@@ -702,7 +718,7 @@ public final class Practice {
     /** Removes rails, fire, webs and anything else that appeared above the floor. */
     static void sweep(ServerWorld w, Session s) {
         for (BlockPos pos : s.floor) {
-            for (int dy = 1; dy <= (s.mode.duel() ? 14 : s.mode == Mode.MLG ? 6 : 4); dy++) {
+            for (int dy = 1; dy <= (s.mode.duel() ? 10 : s.mode == Mode.MLG ? 6 : 4); dy++) {
                 BlockPos up = pos.up(dy);
                 if (!s.built.containsKey(up) && !w.getBlockState(up).isAir()) set(w, up, Blocks.AIR.getDefaultState());
             }
@@ -736,7 +752,7 @@ public final class Practice {
                 int x = cx + dx, z = cz + dz;
                 Work.add(() -> {
                     BlockPos.Mutable pos = new BlockPos.Mutable();
-                    for (int y = LAVA + 1; y <= FLOOR + 44; y++) {
+                    for (int y = LAVA + 1; y <= FLOOR + 82; y++) {
                         pos.set(x, y, z);
                         if (!w.getBlockState(pos).isAir()) set(w, pos, Blocks.AIR.getDefaultState());
                     }
@@ -761,6 +777,7 @@ public final class Practice {
         }
         if (s.bot != null) s.bot.discard();
         for (long[] c : s.forced) w.setChunkForced((int) c[0], (int) c[1], false);
+        if (s.was != null) server.setDifficulty(s.was, true);
     }
 
     /**
@@ -797,17 +814,17 @@ public final class Practice {
         bot.getAttributeInstance(EntityAttributes.MAX_HEALTH).setBaseValue(1024);
         bot.setHealth(1024);
 
-        boolean diamond = Brain.diamond(s);
-        bot.equipStack(EquipmentSlot.HEAD, gear(w, diamond ? "diamond_helmet" : "netherite_helmet", 1, "protection", 4));
-        bot.equipStack(EquipmentSlot.CHEST, gear(w, diamond ? "diamond_chestplate" : "netherite_chestplate", 1, "protection", 4));
-        bot.equipStack(EquipmentSlot.LEGS, gear(w, diamond ? "diamond_leggings" : "netherite_leggings", 1, "protection", 4));
-        bot.equipStack(EquipmentSlot.FEET, gear(w, diamond ? "diamond_boots" : "netherite_boots", 1, "protection", 4));
-        if (shields(s) || (s.mode.duel() && Brain.shields(s.mode))) {
-            ItemStack shield = new ItemStack(Items.SHIELD);
-            shield.set(DataComponentTypes.BASE_COLOR, net.minecraft.util.DyeColor.RED); // easy to see when it's up
-            bot.equipStack(EquipmentSlot.OFFHAND, shield);
+        if (s.mode.duel()) {
+            dressBot(w, s, bot);
+        } else {
+            boolean diamond = s.variant.equals("diamond");
+            String tier = diamond ? "diamond_" : "netherite_";
+            bot.equipStack(EquipmentSlot.HEAD, gear(w, tier + "helmet", 1, "protection", 4));
+            bot.equipStack(EquipmentSlot.CHEST, gear(w, tier + "chestplate", 1, "protection", 4));
+            bot.equipStack(EquipmentSlot.LEGS, gear(w, tier + "leggings", 1, "protection", 4));
+            bot.equipStack(EquipmentSlot.FEET, gear(w, tier + "boots", 1, "protection", 4));
+            if (shields(s)) bot.equipStack(EquipmentSlot.OFFHAND, redShield());
         }
-        if (s.mode.duel()) bot.equipStack(EquipmentSlot.MAINHAND, gear(w, Brain.weapon(s), 1));
         if (s.mode == Mode.ANCHOR) {
             ItemStack totems = new ItemStack(Items.TOTEM_OF_UNDYING);
             totems.set(DataComponentTypes.MAX_STACK_SIZE, 99);
@@ -818,6 +835,22 @@ public final class Practice {
         bot.refreshPositionAndAngles(s.anchor.x, s.anchor.y, s.anchor.z, 180, 0);
         s.bot = bot;
         w.spawnEntity(bot);
+    }
+
+    static ItemStack redShield() {
+        ItemStack shield = new ItemStack(Items.SHIELD);
+        shield.set(DataComponentTypes.BASE_COLOR, net.minecraft.util.DyeColor.RED); // easy to see when it's up
+        return shield;
+    }
+
+    /** the bot wears exactly what your kit has */
+    static void dressBot(ServerWorld w, Session s, MannequinEntity bot) {
+        EquipmentSlot[] armour = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
+        for (int i = 0; i < 4; i++) bot.equipStack(armour[i], s.kit.getOrDefault(36 + i, ItemStack.EMPTY).copy());
+        ItemStack weapon = Brain.weapon(s.kit, s.mode == Mode.AXE);
+        bot.equipStack(EquipmentSlot.MAINHAND, weapon.copy());
+        bot.equipStack(EquipmentSlot.OFFHAND, Brain.has(s.kit, Items.SHIELD) ? redShield() : ItemStack.EMPTY);
+        Twists.apply(bot, s.twist);
     }
 
     static boolean shields(Session s) {
@@ -845,6 +878,7 @@ public final class Practice {
         if (p == null) return false;
 
         if (source.isIn(DamageTypeTags.IS_EXPLOSION)) {
+            if (s.mode.duel() && !s.npc() && s.layout == 0) s.brain.blast(p, w, s, amount);
             if (s.mode.boom() && s.resetIn == 0 && s.layout == 0) exploded(p, s);
             return false;
         }
@@ -972,13 +1006,13 @@ public final class Practice {
         s.hits++;
         sound(p, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f + s.hits * 0.1f);
         sparks(w, s, ParticleTypes.HAPPY_VILLAGER, 20);
-        if (s.hits >= TRIES) {
+        if (s.hits >= TRIES && !setting(p.getUuid(), "free")) {
             int time = (int) (s.age - s.raceStart);
             record(p, s, time);
             finish(p, s, "10 arrows in " + describe(s.mode, time));
             return;
         }
-        bar(p, "Hit " + s.hits + "/" + TRIES, Formatting.GREEN);
+        bar(p, "Hit " + s.hits + (setting(p.getUuid(), "free") ? "" : "/" + TRIES), Formatting.GREEN);
         double a = RNG.nextDouble() * Math.PI * 2, d = 3 + RNG.nextDouble() * 9;
         s.anchor = new Vec3d(s.center.getX() + 0.5 + Math.cos(a) * d, FLOOR + 1, s.center.getZ() + 0.5 + Math.sin(a) * d);
         placeBot(s);
@@ -1015,7 +1049,7 @@ public final class Practice {
         sparks((ServerWorld) s.bot.getEntityWorld(), s, ParticleTypes.TOTEM_OF_UNDYING, 30);
         bar(p, "Streak " + s.streak + "   Try " + s.tries + "/" + tries(s), Formatting.GREEN);
         record(p, s, s.streak);
-        if (s.tries >= tries(s)) finish(p, s, s.hits + "/" + tries(s) + " done, best streak " + s.best);
+        if (s.tries >= tries(s) && !setting(p.getUuid(), "free")) finish(p, s, s.hits + "/" + tries(s) + " done, best streak " + s.best);
         else s.resetIn = s.mode == Mode.STUNSLAM ? 2 : 30; // stun slam shields again at once
     }
 
@@ -1024,8 +1058,9 @@ public final class Practice {
     static void miss(ServerPlayerEntity p, Session s, String why) {
         s.streak = 0;
         s.tries++;
-        bar(p, why + "   Try " + s.tries + "/" + tries(s), Formatting.RED);
-        if (s.tries >= tries(s)) finish(p, s, s.hits + "/" + tries(s) + " done, best streak " + s.best);
+        boolean free = setting(p.getUuid(), "free");
+        bar(p, why + (free ? "   Try " + s.tries : "   Try " + s.tries + "/" + tries(s)), Formatting.RED);
+        if (!free && s.tries >= tries(s)) finish(p, s, s.hits + "/" + tries(s) + " done, best streak " + s.best);
         else s.resetIn = s.mode == Mode.STUNSLAM ? 2 : 20;
     }
 
@@ -1061,8 +1096,9 @@ public final class Practice {
 
     /** Arenas are never damaged by explosions. */
     public static boolean protects(ServerWorld w, Vec3d at) {
+        if (Duels.digs(at)) return false;
         if (w != w.getServer().getOverworld()) return false;
-        for (Session s : SESSIONS.values()) if (near(s.center, at)) return true;
+        for (Session s : SESSIONS.values()) if (near(s.center, at)) return Arenas.field(s.map) == null;
         return Duels.protects(at);
     }
 
@@ -1071,10 +1107,10 @@ public final class Practice {
     }
 
     // ------------------------------------------------------------------ settings
-    static final String[] SETTINGS = {"nofall", "god", "fkey", "maps", "layout", "botcrit", "botweb", "botbuild", "botpearl", "botheal"};
+    static final String[] SETTINGS = {"nofall", "god", "fkey", "maps", "layout", "botcrit", "botweb", "botbuild", "botpearl", "botheal", "free"};
 
     static boolean setting(UUID id, String key) {
-        return SETTING_CACHE.computeIfAbsent(id, k -> readData("settings", k)).getBoolean(key, !key.equals("god"));
+        return SETTING_CACHE.computeIfAbsent(id, k -> readData("settings", k)).getBoolean(key, !key.equals("god") && !key.equals("free"));
     }
 
     static void set(UUID id, String key, boolean value) {
@@ -1139,6 +1175,7 @@ public final class Practice {
         s.anchor = new Vec3d(s.center.getX() + 0.5, FLOOR + 1, s.center.getZ() + 0.5);
         if (s.mode == Mode.MLG) s.anchor = s.anchor.add(0, 0, 9); // out of the landing spot
         if (s.mode.duel()) s.anchor = s.anchor.add(0, 0, 4);
+        if (s.mode.duel() && s.bot != null) dressBot(w, s, s.bot);
         placeBot(s);
         raiseShield(s, shields(s) && !s.mode.lunge()); // lunge: not until you start
         if (s.mode == Mode.MLG) {
@@ -1154,6 +1191,7 @@ public final class Practice {
             mlgTower(w, s);
         }
         if (s.mode.duel()) {
+            Twists.apply(p, s.twist);
             p.clearStatusEffects();
             p.setHealth(p.getMaxHealth());
             p.setAbsorptionAmount(0);
@@ -1220,6 +1258,11 @@ public final class Practice {
         inv.clear();
         String file = Kits.name(s.mode, s.variant);
         if (file != null) {
+            if (file.equals("custom")) { // exactly as you built it
+                Kits.load(w, file, p.getUuid()).forEach((slot, stack) -> inv.setStack(slot, stack.copy()));
+                p.playerScreenHandler.sendContentUpdates();
+                return;
+            }
             fileKit(p, w, s, file);
             return;
         }
@@ -1230,7 +1273,7 @@ public final class Practice {
         p.equipStack(EquipmentSlot.FEET, s.mode == Mode.MLG ? ItemStack.EMPTY
             : gear(w, tier + "boots", 1, "protection", 4, "feather_falling", 4, "unbreaking", 3, "mending", 1));
         ItemStack chest = gear(w, tier + "chestplate", 1, "protection", 4, "unbreaking", 3, "mending", 1);
-        boolean wings = s.mode == Mode.DIVEBOMB || s.mode == Mode.ELYPVP || (s.mode == Mode.STUNSLAM && s.variant.equals("firework"));
+        boolean wings = s.mode == Mode.DIVEBOMB || (s.mode == Mode.STUNSLAM && s.variant.equals("firework"));
         p.equipStack(EquipmentSlot.CHEST, wings && s.layout == 0
             ? gear(w, "elytra", 1, "unbreaking", 3, "mending", 1) : chest.copy());
 
@@ -1247,10 +1290,6 @@ public final class Practice {
 
         Map<Integer, ItemStack> k = new LinkedHashMap<>();
         switch (s.mode) {
-            case ELYPVP -> {
-                k.put(0, sword); k.put(1, mace); k.put(2, rockets); k.put(3, chest); k.put(4, gear(w, "golden_apple", 16));
-                k.put(40, totem);
-            }
             case STUNSLAM -> {
                 k.put(0, axe); k.put(1, mace);
                 if (s.variant.equals("firework")) { k.put(2, rockets); k.put(3, chest); }
@@ -1317,7 +1356,7 @@ public final class Practice {
 
     /** a kit from a file, rearranged the way this player last had it */
     static void fileKit(ServerPlayerEntity p, ServerWorld w, Session s, String file) {
-        Map<Integer, ItemStack> kit = Kits.load(w, file);
+        Map<Integer, ItemStack> kit = Kits.load(w, file, p.getUuid());
         NbtCompound order = readData("layouts", p.getUuid()).getCompoundOrEmpty("kit_" + file);
         var inv = p.getInventory();
         Set<Integer> used = new HashSet<>();
@@ -1334,7 +1373,7 @@ public final class Practice {
     }
 
     static void saveKitOrder(ServerPlayerEntity p, Session s, String file) {
-        Map<Integer, ItemStack> kit = Kits.load(p.getEntityWorld().getServer().getOverworld(), file);
+        Map<Integer, ItemStack> kit = Kits.load(p.getEntityWorld().getServer().getOverworld(), file, p.getUuid());
         NbtCompound order = new NbtCompound();
         Set<Integer> used = new HashSet<>();
         var inv = p.getInventory();
@@ -1410,7 +1449,8 @@ public final class Practice {
     static void tickOne(MinecraftServer server, ServerPlayerEntity p, Session s) {
         ServerWorld w = server.getOverworld();
         double dx = p.getX() - s.center.getX(), dz = p.getZ() - s.center.getZ();
-        if (p.getEntityWorld() != w || dx * dx + dz * dz > 200 * 200) { end(p); return; } // teleported away
+        if (p.getEntityWorld() != w || dx * dx + dz * dz > 200 * 200) { end(p); return; }
+        if (s.mode.duel() && s.layout == 0) Twists.tick(w, s.twist, s.age, s.arena, s.center, p, s.bot); // teleported away
         s.age++;
         s.lived++;
         // the map is placed over a few ticks; send the light once it is all there
@@ -1450,7 +1490,7 @@ public final class Practice {
         }
 
         // fell into the lava (or far out of the arena): back to the platform
-        if (p.getY() < (s.map.equals("classic") ? LAVA + 1.5 : FLOOR - 8) || dx * dx + dz * dz > (radius(s.mode) + 6) * (radius(s.mode) + 6)) {
+        if (p.getY() < (s.map.equals("classic") ? LAVA + 1.5 : FLOOR - 14) || dx * dx + dz * dz > (Math.max(radius(s.mode), s.arena * 1.5) + 6) * (Math.max(radius(s.mode), s.arena * 1.5) + 6)) {
             if (s.layout > 0) { s.age = 0; resetRound(p, w, s); s.age = 1; return; }
             // lunge platforms move, so go back to one that still exists
             BlockPos home = s.mode.lunge() && !s.pads.isEmpty() ? s.pads.get(0) : s.center;
@@ -1470,7 +1510,7 @@ public final class Practice {
                 s.layout = 0;
                 collectLoose(p);
                 String file = Kits.name(s.mode, s.variant);
-                if (file != null) saveKitOrder(p, s, file);
+                if (file != null && !file.equals("custom")) saveKitOrder(p, s, file);
                 else saveLayout(p, s);
                 p.closeHandledScreen();
                 sound(p, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.5f);
@@ -1615,7 +1655,7 @@ public final class Practice {
                 w.spawnParticles(ParticleTypes.END_ROD, s.mark.getX() + 0.5, FLOOR + 2.5, s.mark.getZ() + 0.5, 4, 0.1, 1.0, 0.1, 0.01);
             }
         }
-        if (--s.clock <= 0) {
+        if (!setting(p.getUuid(), "free") && --s.clock <= 0) {
             s.running = false;
             record(p, s, s.hits);
             sound(p, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.2f);
@@ -1721,6 +1761,16 @@ public final class Practice {
     }
 
     static void lose(ServerPlayerEntity p, Session s) {
+        if (setting(p.getUuid(), "free")) { // endless: top up and carry on, nothing resets
+            ServerWorld w = p.getEntityWorld().getServer().getOverworld();
+            p.setHealth(p.getMaxHealth());
+            p.clearStatusEffects();
+            kit(p, w, s);
+            p.teleport(w, s.center.getX() + 0.5, FLOOR + 1, s.center.getZ() - 5.5, Set.of(), 0, 5, true);
+            p.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 40, 4, false, false, false));
+            bar(p, "Refilled - keep going", Formatting.GREEN);
+            return;
+        }
         if (s.resetIn > 0) return;
         s.losses++;
         s.streak = 0;

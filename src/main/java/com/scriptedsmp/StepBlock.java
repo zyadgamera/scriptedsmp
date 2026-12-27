@@ -343,6 +343,8 @@ public final class StepBlock {
         int x = RNG.nextInt(RANGE * 2 - SIZE) - RANGE;
         int z = RNG.nextInt(RANGE * 2 - SIZE) - RANGE;
         g.tries++;
+        // never near a place we've already played
+        if (g.tries < 150 && used(x, z)) return;
         boolean dry = true;
         int[][] points = {{15, 15}, {0, 0}, {29, 0}, {0, 29}, {29, 29}};
         for (int[] point : points) {
@@ -367,6 +369,7 @@ public final class StepBlock {
 
         g.x0 = x;
         g.z0 = z;
+        remember(x, z);
         g.low = Integer.MAX_VALUE;
         for (int dx = 0; dx < SIZE; dx++) {
             for (int dz = 0; dz < SIZE; dz++) {
@@ -391,6 +394,26 @@ public final class StepBlock {
         }
         g.phase = Phase.PREP;
         g.ticks = g.cooldown * 20;
+    }
+
+    private static final UUID PLACES = new UUID(0, 1);
+
+    private static boolean used(int x, int z) {
+        int[] old = Practice.readData("places", PLACES).getIntArray("list").orElse(new int[0]);
+        for (int i = 0; i + 1 < old.length; i += 2) if (Math.hypot(x - old[i], z - old[i + 1]) < 8000) return true;
+        return false;
+    }
+
+    private static void remember(int x, int z) {
+        var data = Practice.readData("places", PLACES);
+        int[] old = data.getIntArray("list").orElse(new int[0]);
+        int keep = Math.min(old.length, 78);
+        int[] now = new int[keep + 2];
+        System.arraycopy(old, old.length - keep, now, 0, keep);
+        now[keep] = x;
+        now[keep + 1] = z;
+        data.putIntArray("list", now);
+        Practice.writeData("places", PLACES, data);
     }
 
     /** Puts a player on top of a random column inside the area. */

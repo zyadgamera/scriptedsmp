@@ -12,7 +12,7 @@ public final class Catalog {
     private static Entry e(String id, String title, String icon, String help, String... pairs) { return make(false, id, title, icon, help, pairs); }
     private static Entry pvp(String id, String title, String icon, String help, String... pairs) { return make(true, id, title, icon, help, pairs); }
 
-    public static final String[] DIFFICULTIES = {"Easy", "Normal", "Hard", "NPC"};
+    public static final String[] DIFFICULTIES = {"Easy", "Normal", "Hard", "God", "NPC"};
 
     public static final Entry[] MODES = {
         pvp("swordpvp", "Sword", "diamond_sword", "Diamond armour, one sword, pure timing."),
@@ -23,6 +23,14 @@ public final class Catalog {
         pvp("spearpvp", "Spear Mace", "netherite_spear", "Lunge in, smash down."),
         pvp("uhc", "UHC", "lava_bucket", "Diamond gear, webs, buckets, bows."),
         pvp("cartpvp", "Cart PvP", "tnt_minecart", "Sword fight where both sides can cart."),
+
+        pvp("crystalpvp", "Crystal PvP", "end_crystal", "Obsidian, crystals, anchors, totems. Ground breaks."),
+        pvp("creeper", "Creeper PvP", "creeper_spawn_egg", "Spawn creepers and knock them into each other."),
+        pvp("trident", "Trident PvP", "trident", "Riptide, water buckets, ice and webs."),
+        pvp("mole", "Mole PvP", "diamond_shovel", "Dig under them. The whole floor breaks."),
+        pvp("kit", "Kit Fights", "anvil", "Lots of community kits, or your own.", "mace", "Mace", "netherite", "Netherite", "diamond", "Diamond",
+            "smpclassic", "SMP Classic", "lifesteal", "Lifesteal", "macelifesteal", "Mace Lifesteal", "cartmace", "Cart Mace", "proelix", "Proelix",
+            "mafia", "Mafia", "archer", "Archer", "donut", "DrDonut", "instacart", "Insta Cart", "custom", "Your own"),
 
         e("sword", "Sword Combo", "netherite_sword", "Keep the combo going. No spam.", "netherite", "Netherite", "diamond", "Diamond"),
         e("stunslam", "Stun Slam", "mace", "Hit to get launched, axe, then mace.", "wind", "Wind charge", "firework", "Firework"),
@@ -47,19 +55,26 @@ public final class Catalog {
     public static final String[][] DUEL_KITS = {
         {"swordpvp", "Sword"}, {"smp", "SMP"}, {"axe", "Axe"}, {"nethpot", "Neth Pot"},
         {"uhc", "UHC"}, {"potpvp", "Pot"}, {"spearpvp", "Spear"}, {"cartpvp", "Cart"}, {"macepvp", "Mace"}, {"elypvp", "Ely"},
+        {"crystalpvp", "Crystal"}, {"creeper", "Creeper"}, {"trident", "Trident"}, {"mole", "Mole"}, {"custom", "Custom"},
+        {"netherite", "Netherite"}, {"lifesteal", "Lifesteal"}, {"cartmace", "Cart Mace"}, {"archer", "Archer"}, {"donut", "DrDonut"}, {"proelix", "Proelix"},
     };
 
-    private static final String[] ALL_MAPS = {"classic", "meadow", "desert", "quarry", "forest", "snowfield", "bigfield", "dirtflat", "mesa"};
+    private static final String[] DUEL_MAPS = {"meadow", "desert", "quarry", "village", "river", "colosseum", "temple", "nether", "end",
+        "cherry", "snowfield", "mushroom", "mesa", "harbor"};
 
     /** which maps make sense for which mode */
     public static String[] maps(String mode) {
         return switch (mode) {
             case "lungemace", "lungerace", "divebomb", "mlg", "totem", "pearl" -> new String[]{"classic"};
-            case "crystal", "anchor" -> new String[]{"dirtflat", "classic"};
-            case "stunslam", "stunweb", "bow" -> new String[]{"classic", "meadow", "desert", "quarry", "snowfield"};
-            case "sword", "rush" -> new String[]{"meadow", "desert", "quarry", "snowfield", "mesa"};
+            case "crystal", "anchor" -> new String[]{"crystalfield", "classic"};
+            case "crystalpvp" -> new String[]{"crystalfield"};
+            case "cartpvp" -> new String[]{"cartfield"};
+            case "mole" -> new String[]{"molefield"};
+            case "elypvp" -> new String[]{"skyfield"};
+            case "stunslam", "stunweb", "bow" -> new String[]{"classic", "meadow", "desert", "cherry", "snowfield"};
+            case "sword", "rush" -> new String[]{"meadow", "desert", "temple", "snowfield", "mesa", "cherry"};
             // fights never happen over lava: nobody gets wind charged off the map
-            default -> java.util.Arrays.copyOfRange(ALL_MAPS, 1, ALL_MAPS.length);
+            default -> DUEL_MAPS;
         };
     }
 
