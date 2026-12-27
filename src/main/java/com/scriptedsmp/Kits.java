@@ -19,7 +19,7 @@ final class Kits {
         return switch (m) {
             case SWORDPVP -> "sword";
             case SMP -> variant.equals("diamond") ? "smp_diamond" : variant.equals("money") ? "smp_money" : "smp";
-            case AXE, NETHPOT, POTPVP, SPEARPVP, UHC, CARTPVP, MACEPVP, CREEPER, TRIDENT, MOLE -> m.id;
+            case AXE, NETHPOT, POTPVP, SPEARPVP, UHC, CARTPVP, MACEPVP, CREEPER, TRIDENT, MOLE, SUMO, BOXING -> m.id;
             case CRYSTALPVP -> "crystal";
             case ELYPVP -> "elytra";
             case KIT -> variant.equals("custom") ? "custom" : "kit_" + (variant.isEmpty() ? "mace" : variant);

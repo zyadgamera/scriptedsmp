@@ -239,8 +239,9 @@ public final class Duels {
                     p.getHungerManager().setFoodLevel(17);
                     p.getHungerManager().setSaturationLevel(0);
                 }
+                if (m.arena.mode == Practice.Mode.SUMO) p.setHealth(p.getMaxHealth());
                 BlockPos c = m.arena.center;
-                if (p.getEntityWorld() != w || p.getY() < Practice.FLOOR - 14 || p.squaredDistanceTo(c.getX(), p.getY(), c.getZ()) > 100 * 100) {
+                if (p.getEntityWorld() != w || p.getY() < Practice.FLOOR - (m.arena.mode == Practice.Mode.SUMO ? 4 : 14) || p.squaredDistanceTo(c.getX(), p.getY(), c.getZ()) > 100 * 100) {
                     lose(server, m, id);
                     break;
                 }

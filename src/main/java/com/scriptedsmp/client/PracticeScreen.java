@@ -178,19 +178,38 @@ public final class PracticeScreen extends GradientScreen {
         int count = list.size() + (pvp ? 1 : 0);
         for (int i = 0; i < count; i++) {
             Catalog.Entry e = i < list.size() ? list.get(i) : null;
-            int row = i / 5, inRow = Math.min(5, count - row * 5);
-            int x = (W - (inRow * 80 - 4)) / 2 + (i % 5) * 80, y = 38 + row * 68;
+            int row = i / 6, inRow = Math.min(6, count - row * 6);
+            int x = (W - (inRow * 69 - 3)) / 2 + (i % 6) * 69, y = 36 + row * 70;
             String key = e == null ? "friend" : e.id();
-            int lift = Math.round(tile(g, key, x, y, 76, 62, false, () -> {
+            int lift = Math.round(tile(g, key, x, y, 66, 66, false, () -> {
                 if (e == null) go(Page.FRIEND); else open(e);
             }) * 2);
+            if (!picture(g, key, x + 2, y + 2 - lift, 62, 46)) {
+                g.getMatrices().pushMatrix();
+                g.getMatrices().translate(x + 17, y + 8 - lift);
+                g.getMatrices().scale(2, 2);
+                g.drawItem(icon(e == null ? "player_head" : e.icon()), 0, 0);
+                g.getMatrices().popMatrix();
+            }
+            String name = e == null ? "Friend Duel" : e.title();
+            int wide = textRenderer.getWidth(name);
+            float fit = Math.min(1f, 64f / wide);
             g.getMatrices().pushMatrix();
-            g.getMatrices().translate(x + 22, y + 6 - lift);
-            g.getMatrices().scale(2, 2);
-            g.drawItem(icon(e == null ? "player_head" : e.icon()), 0, 0);
+            g.getMatrices().translate(x + 33, y + 53 - lift);
+            g.getMatrices().scale(fit, fit);
+            g.drawCenteredTextWithShadow(textRenderer, name, 0, 0, 0xFFFFFFFF);
             g.getMatrices().popMatrix();
-            g.drawCenteredTextWithShadow(textRenderer, e == null ? "Friend Duel" : e.title(), x + 38, y + 47 - lift, 0xFFFFFFFF);
         }
+    }
+
+    private static final java.util.Map<String, Boolean> PICTURES = new java.util.HashMap<>();
+
+    /** the card's in-game picture, if there is one */
+    private boolean picture(DrawContext g, String key, int x, int y, int w, int h) {
+        var id = net.minecraft.util.Identifier.of("scriptedsmp", "textures/gui/mode/" + key + ".png");
+        boolean there = PICTURES.computeIfAbsent(key, k -> net.minecraft.client.MinecraftClient.getInstance().getResourceManager().getResource(id).isPresent());
+        if (there) g.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, id, x, y, 0, 0, w, h, w, h);
+        return there;
     }
 
     private void options(DrawContext g) {

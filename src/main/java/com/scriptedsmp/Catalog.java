@@ -39,6 +39,9 @@ public final class Catalog {
             "smpclassic", "SMP Classic", "lifesteal", "Lifesteal", "macelifesteal", "Mace Lifesteal", "cartmace", "Cart Mace", "proelix", "Proelix",
             "mafia", "Mafia", "archer", "Archer", "donut", "DrDonut", "instacart", "Insta Cart", "custom", "Your own"),
 
+        pvp("sumo", "Sumo", "stick", "Knock the other one off the platform."),
+        pvp("boxing", "Boxing", "leather_chestplate", "No damage. First to 20 hits."),
+
         e("sword", "Sword Combo", "netherite_sword", "Keep the combo going. No spam.", "netherite", "Netherite", "diamond", "Diamond"),
         e("stunslam", "Stun Slam", "mace", "Hit to get launched, axe, then mace.", "wind", "Wind charge", "firework", "Firework"),
         e("stunweb", "Stun Web", "cobweb", "Axe the shield, then web the bot."),
@@ -56,14 +59,16 @@ public final class Catalog {
         e("totem", "Totem Swap", "totem_of_undying", "60s: your totem pops, put a new one in your offhand."),
         e("pearl", "Pearl Aim", "ender_pearl", "60s: pearl onto as many gold blocks as you can."),
         e("rush", "Hit Rush", "iron_sword", "30s: land as many charged hits as you can."),
+        e("defuse", "Cart Defuse", "rail", "60s: TNT carts appear next to you. Hit them first."),
+        e("webout", "Web Escape", "string", "60s: you get webbed over and over. Get out."),
     };
 
     /** kits for friend duels: id, name */
     public static final String[][] DUEL_KITS = {
         {"swordpvp", "Sword"}, {"smp", "SMP"}, {"axe", "Axe"}, {"nethpot", "Neth Pot"},
         {"uhc", "UHC"}, {"potpvp", "Pot"}, {"spearpvp", "Spear"}, {"cartpvp", "Cart"}, {"macepvp", "Mace"}, {"elypvp", "Ely"},
-        {"crystalpvp", "Crystal"}, {"creeper", "Creeper"}, {"trident", "Trident"}, {"mole", "Mole"}, {"custom", "Custom"},
-        {"netherite", "Netherite"}, {"lifesteal", "Lifesteal"}, {"cartmace", "Cart Mace"}, {"archer", "Archer"}, {"donut", "DrDonut"}, {"proelix", "Proelix"},
+        {"sumo", "Sumo"}, {"crystalpvp", "Crystal"}, {"creeper", "Creeper"}, {"trident", "Trident"}, {"mole", "Mole"}, {"custom", "Custom"},
+        {"netherite", "Netherite"}, {"lifesteal", "Lifesteal"}, {"cartmace", "Cart Mace"}, {"archer", "Archer"}, {"donut", "DrDonut"}, {"proelix", "Proelix"}, {"mace", "Mace Kit"},
     };
 
     private static final String[] DUEL_MAPS = {"meadow", "desert", "quarry", "village", "river", "colosseum", "temple", "nether", "end",
@@ -78,6 +83,8 @@ public final class Catalog {
             case "cartpvp" -> new String[]{"cartfield"};
             case "mole" -> new String[]{"molefield"};
             case "elypvp" -> new String[]{"skyfield"};
+            case "sumo" -> new String[]{"sumo"};
+            case "defuse", "webout" -> new String[]{"classic"};
             case "stunslam", "stunweb", "bow" -> new String[]{"classic", "meadow", "desert", "cherry", "snowfield"};
             case "sword", "rush" -> new String[]{"meadow", "desert", "temple", "snowfield", "mesa", "cherry"};
             // fights never happen over lava: nobody gets wind charged off the map
@@ -86,7 +93,7 @@ public final class Catalog {
     }
 
     /** drills where easy / normal / hard means something */
-    public static boolean levels(String mode) { return !java.util.List.of("mlg", "lungerace", "totem", "pearl", "rush").contains(mode); }
+    public static boolean levels(String mode) { return !java.util.List.of("mlg", "lungerace", "totem", "pearl", "rush", "webout").contains(mode); }
 
     public static Entry entry(String id) {
         for (Entry entry : MODES) if (entry.id().equals(id)) return entry;

@@ -39,6 +39,8 @@ final class Arenas {
             case ANCHOR -> new Theme(Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.POLISHED_BLACKSTONE, Blocks.GILDED_BLACKSTONE, Blocks.SHROOMLIGHT, Blocks.POLISHED_BASALT);
             case BOW -> new Theme(Blocks.MOSS_BLOCK, Blocks.GREEN_TERRACOTTA, Blocks.STRIPPED_OAK_LOG, Blocks.OCHRE_FROGLIGHT, Blocks.OAK_LOG);
             case TOTEM, PEARL -> new Theme(Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.BLACKSTONE, Blocks.GILDED_BLACKSTONE, Blocks.SHROOMLIGHT, Blocks.POLISHED_BASALT);
+            case SUMO, BOXING -> new Theme(Blocks.SMOOTH_QUARTZ, Blocks.RED_CONCRETE, Blocks.BLUE_CONCRETE, Blocks.SEA_LANTERN, Blocks.QUARTZ_PILLAR);
+            case DEFUSE, WEBOUT -> new Theme(Blocks.SMOOTH_STONE, Blocks.POLISHED_ANDESITE, Blocks.STONE_BRICKS, Blocks.SEA_LANTERN, Blocks.STONE_BRICKS);
             case RUSH -> new Theme(Blocks.CHERRY_PLANKS, Blocks.BIRCH_PLANKS, Blocks.DARK_OAK_PLANKS, Blocks.OCHRE_FROGLIGHT, Blocks.STRIPPED_DARK_OAK_LOG);
             case MLG -> new Theme(Blocks.SMOOTH_STONE, Blocks.LIGHT_GRAY_CONCRETE, Blocks.LIGHT_BLUE_CONCRETE, Blocks.SEA_LANTERN, Blocks.STONE_BRICKS);
         };
@@ -103,6 +105,7 @@ final class Arenas {
     }
 
     static int halfSize(Practice.Mode m, String map) {
+        if (map.equals("sumo")) return 7;
         Field d = field(map);
         if (d != null) return d.half;
         Flat f = flat(map);
@@ -344,6 +347,18 @@ final class Arenas {
     }
 
     static void build(ServerWorld w, Practice.Session s) {
+        if (s.map.equals("sumo")) { // a small round ring, nothing around it
+            for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) {
+                double r = Math.sqrt(dx * dx + dz * dz);
+                if (r > 7.4) continue;
+                BlockPos pos = s.center.add(dx, 0, dz);
+                put(w, s, pos, r > 6.3 ? Blocks.RED_CONCRETE : r < 1.5 ? Blocks.BLUE_CONCRETE : Blocks.SMOOTH_QUARTZ);
+                s.floor.add(pos.toImmutable());
+                if (r < 6) put(w, s, pos.down(), Blocks.QUARTZ_PILLAR);
+                if (r < 3) put(w, s, pos.down(2), Blocks.SEA_LANTERN);
+            }
+            return;
+        }
         Field d = field(s.map);
         if (d != null) {
             field(w, s, d);
