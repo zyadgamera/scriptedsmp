@@ -45,10 +45,10 @@ final class Brain {
                  double healChance, double block, double crit, double jumpReset, double eatAt, double tap, float turn, int recover) {}
 
     static final Skill[] SKILLS = {
-        new Skill(13, 0.45, 25, 2.4, 0.17, 0.20, 7, 0.35, 0.12, 0.00, 0.00, 10, 0.00, 12, 9),
-        new Skill(8, 0.70, 17, 2.7, 0.235, 0.45, 9, 0.65, 0.35, 0.20, 0.20, 18, 0.30, 24, 7),
-        new Skill(4, 0.90, 13, 3.0, 0.281, 0.75, 11, 0.90, 0.60, 0.45, 0.70, 23, 0.80, 45, 4),
-        new Skill(1, 1.00, 12, 3.0, 0.292, 1.00, 13, 1.00, 0.85, 0.60, 0.95, 26, 1.00, 90, 2),
+        new Skill(13, 0.45, 25, 2.4, 0.16, 0.20, 7, 0.35, 0.12, 0.00, 0.00, 10, 0.00, 12, 9),
+        new Skill(8, 0.70, 17, 2.7, 0.215, 0.45, 9, 0.65, 0.35, 0.20, 0.20, 18, 0.30, 24, 7),
+        new Skill(4, 0.90, 13, 3.0, 0.25, 0.75, 11, 0.90, 0.60, 0.45, 0.70, 23, 0.80, 45, 4),
+        new Skill(1, 1.00, 12, 3.0, 0.275, 1.00, 13, 1.00, 0.85, 0.60, 0.95, 26, 1.00, 90, 2),
     };
 
     private static Skill skill(Practice.Session s) { return SKILLS[Math.max(0, Math.min(3, s.diff))]; }
@@ -79,6 +79,16 @@ final class Brain {
     }
 
     enum State { FIGHT, RETREAT, EAT }
+
+    /** mace and elytra moves; harder bots know more of them */
+    private enum Tech { NONE, SMASH, PEARL, LUNGE, FLY }
+
+    private Tech tech = Tech.NONE;
+    private int techTime, lookTime;
+    private double peak;
+    private boolean side, bounced;
+    private Vec3d look, pearlTo;
+    private net.minecraft.entity.projectile.thrown.EnderPearlEntity thrown;
 
     private static final Random RNG = new Random();
 
@@ -156,6 +166,11 @@ final class Brain {
         base = null;
         cart = null;
         pillar = null;
+        tech = Tech.NONE;
+        techTime = lookTime = 0;
+        look = pearlTo = null;
+        if (thrown != null) thrown.discard();
+        thrown = null;
         critPlan = jumpNext = false;
         path = List.of();
         goal = null;
@@ -296,8 +311,37 @@ final class Brain {
         return canSee(w, bot, Vec3d.ofCenter(spot)) ? spot.toImmutable() : null;
     }
 
+    private static void lookDown(MannequinEntity bot, Vec3d to) {
+        double x = to.x - bot.getX(), z = to.z - bot.getZ(), y = to.y - bot.getEyeY(), flat = Math.sqrt(x * x + z * z);
+        if (flat > 0.3) {
+            float yaw = (float) Math.toDegrees(Math.atan2(z, x)) - 90;
+            bot.setYaw(yaw);
+            bot.setHeadYaw(yaw);
+            bot.setBodyYaw(yaw);
+        }
+        bot.setPitch((float) -Math.toDegrees(Math.atan2(y, Math.max(0.05, flat))));
+    }
+
+    private void watch(MannequinEntity bot, Vec3d to, int ticks) {
+        look = to;
+        lookTime = ticks;
+        lookDown(bot, to);
+    }
+
+    /** a real splash potion, thrown at its own feet */
+    private void splashSelf(ServerWorld w, MannequinEntity bot, ItemStack potion) {
+        bot.equipStack(EquipmentSlot.MAINHAND, potion.copyWithCount(1));
+        watch(bot, new Vec3d(bot.getX(), bot.getY(), bot.getZ()), 7);
+        var thrown = new net.minecraft.entity.projectile.thrown.SplashPotionEntity(w, bot.getX(), bot.getY() + 1.2, bot.getZ(), potion.copyWithCount(1));
+        thrown.setVelocity(0, -0.6, 0);
+        w.spawnEntity(thrown);
+        bot.swingHand(Hand.MAIN_HAND, true);
+        noise(w, bot, SoundEvents.ENTITY_SPLASH_POTION_THROW, 1);
+    }
+
     private void place(ServerWorld w, Practice.Session s, BlockPos pos, net.minecraft.block.Block block, String held, SoundEvent sound) {
         hold(s, w, held);
+        watch(s.bot, Vec3d.ofBottomCenter(pos).add(0, 0.1, 0), 8);
         Practice.set(w, pos, block.getDefaultState());
         s.placed.add(pos);
         s.bot.swingHand(Hand.MAIN_HAND, true);
@@ -341,11 +385,16 @@ final class Brain {
         if (backOff > 0) backOff--;
         high = p.isOnGround() && p.getY() - bot.getY() >= 2.8 ? high + 1 : 0;
         float aim = face(bot, at, skill.turn);
+        if (lookTime > 0) { // eyes on the block or the potion it is using
+            lookTime--;
+            lookDown(bot, look);
+        }
         // opens a fight by potting up, like you would
-        if (!buffed && time > 4 && s.diff > 0 && (splash(s.kit, "strength") || splash(s.kit, "swiftness"))) {
-            buffed = true;
-            noise(w, bot, SoundEvents.ENTITY_SPLASH_POTION_BREAK, 1);
-            w.spawnParticles(ParticleTypes.HAPPY_VILLAGER, bot.getX(), bot.getY() + 1, bot.getZ(), 14, 0.4, 0.7, 0.4, 0);
+        if (!buffed && s.diff > 0 && bot.isOnGround() && (time == 6 || time == 14)) {
+            String effect = time == 6 ? "strength" : "swiftness";
+            ItemStack potion = first(s.kit, i -> i.isOf(Items.SPLASH_POTION) && String.valueOf(i.get(net.minecraft.component.DataComponentTypes.POTION_CONTENTS)).contains(effect));
+            if (!potion.isEmpty()) splashSelf(w, bot, potion);
+            if (time == 14) buffed = true;
         }
         if (thinkCool > 0) thinkCool--;
         if (cartCool > 0) cartCool--;
@@ -417,13 +466,14 @@ final class Brain {
             if (!ready) {
                 ready = true;
                 if (pot) {
-                    timer = skill.react + 3;
+                    timer = skill.react + 4;
                     bot.equipStack(EquipmentSlot.MAINHAND, PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_HEALING));
                 } else {
                     hold(s, w, snack ? "golden_carrot" : "golden_apple");
                     bot.setCurrentHand(Hand.MAIN_HAND);
                 }
             }
+            if (pot) lookDown(bot, new Vec3d(bot.getX(), bot.getY(), bot.getZ()));
             if (timer % 4 == 0 && !pot) noise(w, bot, SoundEvents.ENTITY_GENERIC_EAT.value(), 1);
             if (--timer <= 0) {
                 if (snack) {
@@ -434,9 +484,7 @@ final class Brain {
                     heals--;
                     hp = Math.min(20, hp + (pot ? 8 : 4));
                     if (pot) {
-                        bot.swingHand(Hand.MAIN_HAND, true);
-                        w.spawnParticles(ParticleTypes.HEART, bot.getX(), bot.getY() + 1, bot.getZ(), 8, 0.4, 0.6, 0.4, 0);
-                        noise(w, bot, SoundEvents.ENTITY_SPLASH_POTION_BREAK, 1);
+                        splashSelf(w, bot, PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_HEALING));
                     } else {
                         absorb = 4;
                         regen = 100;
@@ -492,44 +540,7 @@ final class Brain {
             }
         }
 
-        // spear mace: lunge across the gap
-        if (has(s.kit, Items.NETHERITE_SPEAR) && state == State.FIGHT && s.diff > 0 && critCool == 0 && bot.isOnGround()
-            && flat > 4.5 && flat < 11 && canSee(w, bot, p.getEyePos()) && time - lastHit > 10) {
-            critCool = 90 - s.diff * 20;
-            hold(s, w, "netherite_spear");
-            bot.swingHand(Hand.MAIN_HAND, true);
-            noise(w, bot, SoundEvents.ITEM_TRIDENT_THROW.value(), 1.3f);
-            bot.setVelocity(x / flat * 0.95, 0.35, z / flat * 0.95);
-            swing = 7;
-            return;
-        }
-
-        // wind charge up, come down with the mace
-        if (s.diff >= 2 && !smashing && maceCool == 0 && state == State.FIGHT && bot.isOnGround() && flat < 5 && !s.shieldOn
-            && has(s.kit, Items.MACE) && has(s.kit, Items.WIND_CHARGE)) {
-            maceCool = 260 - s.diff * 50;
-            smashing = true;
-            noise(w, bot, SoundEvents.ENTITY_WIND_CHARGE_WIND_BURST.value(), 1);
-            bot.swingHand(Hand.MAIN_HAND, true);
-            bot.setVelocity(x / flat * 0.25, 1.0, z / flat * 0.25);
-            return;
-        }
-        if (smashing) {
-            wield(s, first(s.kit, i -> i.isOf(Items.MACE)));
-            Vec3d v = bot.getVelocity();
-            if (bot.isOnGround() && v.y <= 0) smashing = false;
-            else {
-                bot.setVelocity(x / flat * Math.min(0.28, flat / 8), v.y, z / flat * Math.min(0.28, flat / 8));
-                if (v.y < -0.2 && distance(bot, p) <= skill.reach && canSee(w, bot, p.getEyePos())) {
-                    smashing = false;
-                    bot.swingHand(Hand.MAIN_HAND, true);
-                    noise(w, bot, SoundEvents.ITEM_MACE_SMASH_AIR, 1);
-                    p.damage(w, source(w, new Vec3d(bot.getX(), bot.getY(), bot.getZ())), 22);
-                    swing = skill.swing;
-                }
-                return;
-            }
-        }
+        if (state == State.FIGHT && maceTech(w, s, p, skill, at, x, z, flat)) return;
 
         boolean shieldKit = has(s.kit, Items.SHIELD);
         // shield: when you close in, crouched behind it
@@ -572,7 +583,7 @@ final class Brain {
             }
         }
 
-        boolean climbing = build(w, s, p, at, flat);
+        boolean climbing = tech == Tech.NONE && build(w, s, p, at, flat);
         if (!climbing) move(w, s, skill, p, at, flat, inLava);
         bot.setPose(EntityPose.STANDING);
 
@@ -601,6 +612,166 @@ final class Brain {
         }
     }
 
+    private boolean maceTech(ServerWorld w, Practice.Session s, ServerPlayerEntity p, Skill skill, Vec3d at, double x, double z, double flat) {
+        MannequinEntity bot = s.bot;
+        boolean mace = has(s.kit, Items.MACE), spear = has(s.kit, Items.NETHERITE_SPEAR) || has(s.kit, Items.DIAMOND_SPEAR);
+        double dx = x / flat, dz = z / flat;
+        if (tech == Tech.NONE) {
+            if (s.diff == 0 || maceCool > 0 || !bot.isOnGround() || s.shieldOn || time - lastHit < 10 || !canSee(w, bot, p.getEyePos())) return false;
+            boolean wind = has(s.kit, Items.WIND_CHARGE), pearl = has(s.kit, Items.ENDER_PEARL);
+            java.util.List<Tech> options = new java.util.ArrayList<>();
+            if (mace && wind && flat < 5.5) options.add(Tech.SMASH);
+            if (s.diff >= 2 && mace && pearl && wind && flat > 4 && flat < 22) options.add(Tech.PEARL);
+            if (s.diff >= 2 && spear && flat > 4.5 && flat < 12) options.add(Tech.LUNGE);
+            if (s.diff >= 2 && mace && has(s.kit, Items.ELYTRA) && has(s.kit, Items.FIREWORK_ROCKET) && flat > 3) options.add(Tech.FLY);
+            if (options.isEmpty()) return false;
+            tech = options.get(RNG.nextInt(options.size()));
+            techTime = 0;
+            bounced = false;
+            peak = bot.getY();
+            side = s.diff >= 3 && RNG.nextBoolean();
+            if (state == State.EAT) stopEating(s);
+        }
+        techTime++;
+        peak = Math.max(peak, bot.getY());
+        maceCool = 200 - s.diff * 55; // counts from the end of the move
+        Vec3d v = bot.getVelocity();
+        if (techTime > 90) return finishTech(s, w);
+
+        switch (tech) {
+            case SMASH -> {
+                if (techTime == 1) { // wind charge at its own feet
+                    wield(s, new ItemStack(Items.WIND_CHARGE));
+                    watch(bot, new Vec3d(bot.getX(), bot.getY(), bot.getZ()), 3);
+                    bot.swingHand(Hand.MAIN_HAND, true);
+                    noise(w, bot, SoundEvents.ENTITY_WIND_CHARGE_WIND_BURST.value(), 1);
+                    w.spawnParticles(ParticleTypes.GUST, bot.getX(), bot.getY(), bot.getZ(), 1, 0, 0, 0, 0);
+                    bot.setVelocity(dx * 0.22, 1.05, dz * 0.22);
+                    return true;
+                }
+                return fall(w, s, p, skill, dx, dz, flat);
+            }
+            case PEARL -> {
+                if (techTime == 1) { // throw the pearl, then the wind charge after it
+                    wield(s, new ItemStack(Items.ENDER_PEARL));
+                    bot.swingHand(Hand.MAIN_HAND, true);
+                    noise(w, bot, SoundEvents.ENTITY_ENDER_PEARL_THROW, 1);
+                    Vec3d flank = side ? new Vec3d(-dz * 3.5, 0, dx * 3.5) : new Vec3d(-dx * 1.5, 0, -dz * 1.5);
+                    pearlTo = at.add(flank.x, 6 + s.diff, flank.z);
+                    thrown = new net.minecraft.entity.projectile.thrown.EnderPearlEntity(EntityType.ENDER_PEARL, w);
+                    thrown.setPosition(bot.getX(), bot.getEyeY(), bot.getZ());
+                    thrown.setNoGravity(true);
+                    Vec3d step = pearlTo.subtract(bot.getEyePos()).multiply(1.0 / 9);
+                    thrown.setVelocity(step);
+                    w.spawnEntity(thrown);
+                    return true;
+                }
+                if (techTime == 4) {
+                    wield(s, new ItemStack(Items.WIND_CHARGE));
+                    bot.swingHand(Hand.MAIN_HAND, true);
+                    noise(w, bot, SoundEvents.ENTITY_WIND_CHARGE_THROW, 1);
+                }
+                if (techTime < 9) return true;
+                if (techTime == 9) { // the catch
+                    if (thrown != null) thrown.discard();
+                    thrown = null;
+                    if (!w.getBlockState(BlockPos.ofFloored(pearlTo)).isAir()) return finishTech(s, w);
+                    bot.refreshPositionAndAngles(pearlTo.x, pearlTo.y, pearlTo.z, bot.getYaw(), bot.getPitch());
+                    bot.setVelocity(dx * 0.2, 0.35, dz * 0.2);
+                    peak = pearlTo.y;
+                    noise(w, bot, SoundEvents.ENTITY_PLAYER_TELEPORT, 1);
+                    noise(w, bot, SoundEvents.ENTITY_WIND_CHARGE_WIND_BURST.value(), 1);
+                    w.spawnParticles(ParticleTypes.GUST, pearlTo.x, pearlTo.y, pearlTo.z, 1, 0, 0, 0, 0);
+                    return true;
+                }
+                return fall(w, s, p, skill, dx, dz, flat);
+            }
+            case LUNGE -> {
+                if (techTime == 1) {
+                    wield(s, first(s.kit, i -> i.isOf(Items.NETHERITE_SPEAR) || i.isOf(Items.DIAMOND_SPEAR)));
+                    bot.swingHand(Hand.MAIN_HAND, true);
+                    noise(w, bot, SoundEvents.ITEM_TRIDENT_THROW.value(), 1.3f);
+                    bot.setVelocity(dx * 0.95, 0.42, dz * 0.95);
+                    return true;
+                }
+                // lunge swap: the mace (or sword) comes out mid flight
+                wield(s, mace ? first(s.kit, i -> i.isOf(Items.MACE)) : weapon(s.kit, false));
+                return fall(w, s, p, skill, dx, dz, flat);
+            }
+            case FLY -> {
+                if (techTime == 1) {
+                    bot.equipStack(EquipmentSlot.CHEST, first(s.kit, i -> i.isOf(Items.ELYTRA)).copy());
+                    jump(bot, s);
+                    noise(w, bot, SoundEvents.ITEM_ARMOR_EQUIP_ELYTRA.value(), 1);
+                    return true;
+                }
+                if (techTime < 26) { // rocket up
+                    bot.setPose(EntityPose.GLIDING);
+                    wield(s, new ItemStack(Items.FIREWORK_ROCKET));
+                    if (techTime == 4 || techTime == 14) {
+                        bot.swingHand(Hand.MAIN_HAND, true);
+                        noise(w, bot, SoundEvents.ENTITY_FIREWORK_ROCKET_LAUNCH, 1);
+                    }
+                    w.spawnParticles(ParticleTypes.FIREWORK, bot.getX(), bot.getY(), bot.getZ(), 2, 0.1, 0.1, 0.1, 0.02);
+                    bot.setVelocity(dx * 0.2, 0.62, dz * 0.2);
+                    return true;
+                }
+                if (flat > 3 && bot.getY() > at.y + 3 && techTime < 60) { // glide over you
+                    bot.setPose(EntityPose.GLIDING);
+                    bot.setVelocity(dx * Math.min(0.9, flat / 7), -0.18, dz * Math.min(0.9, flat / 7));
+                    return true;
+                }
+                // swap the chestplate back and drop
+                bot.equipStack(EquipmentSlot.CHEST, s.kit.getOrDefault(38, ItemStack.EMPTY).copy());
+                bot.setPose(EntityPose.STANDING);
+                return fall(w, s, p, skill, dx, dz, flat);
+            }
+            default -> { return finishTech(s, w); }
+        }
+    }
+
+    /** coming down: steer onto you, stun slam a shield, smash, and at the top level bounce and go again */
+    private boolean fall(ServerWorld w, Practice.Session s, ServerPlayerEntity p, Skill skill, double dx, double dz, double flat) {
+        MannequinEntity bot = s.bot;
+        Vec3d v = bot.getVelocity();
+        if (bot.isOnGround() && v.y <= 0 && techTime > 4) return finishTech(s, w);
+        double steer = Math.min(s.diff >= 2 ? 0.42 : 0.2, flat / 6);
+        bot.setVelocity(dx * steer, v.y, dz * steer);
+        ItemStack mace = first(s.kit, i -> i.isOf(Items.MACE));
+        if (v.y < -0.15) wield(s, mace.isEmpty() ? weapon(s.kit, false) : mace);
+        if (v.y >= -0.15 || distance(bot, p) > skill.reach + 0.4 || !canSee(w, bot, p.getEyePos())) return true;
+        if (RNG.nextDouble() > skill.accuracy) return finishTech(s, w);
+        if (p.isBlocking() && s.diff >= 2 && has(s.kit, Items.SHIELD) | !first(s.kit, i -> i.isIn(ItemTags.AXES)).isEmpty()) { // stun slam
+            p.getItemCooldownManager().set(p.getActiveItem(), 100);
+            p.clearActiveItem();
+            noise(w, bot, SoundEvents.ITEM_SHIELD_BREAK.value(), 1);
+        }
+        double height = Math.max(0, peak - bot.getY());
+        bot.swingHand(Hand.MAIN_HAND, true);
+        noise(w, bot, mace.isEmpty() ? SoundEvents.ENTITY_PLAYER_ATTACK_CRIT : height > 4 ? SoundEvents.ITEM_MACE_SMASH_GROUND_HEAVY : SoundEvents.ITEM_MACE_SMASH_GROUND, 1);
+        w.spawnParticles(ParticleTypes.CRIT, p.getX(), p.getY() + 1, p.getZ(), 24, 0.4, 0.5, 0.4, 0.3);
+        p.damage(w, source(w, new Vec3d(bot.getX(), bot.getY(), bot.getZ())), (float) (12 + Math.min(34, height * (mace.isEmpty() ? 0 : 4))));
+        swing = skill.swing;
+        if (s.diff >= 3 && !bounced && !mace.isEmpty()) { // wind burst: straight back up for a second one
+            bounced = true;
+            peak = bot.getY();
+            techTime = 5;
+            noise(w, bot, SoundEvents.ENTITY_WIND_CHARGE_WIND_BURST.value(), 1);
+            bot.setVelocity(dx * 0.1, 1.15, dz * 0.1);
+            return true;
+        }
+        return finishTech(s, w);
+    }
+
+    private boolean finishTech(Practice.Session s, ServerWorld w) {
+        if (thrown != null) thrown.discard();
+        thrown = null;
+        tech = Tech.NONE;
+        s.bot.equipStack(EquipmentSlot.CHEST, s.kit.getOrDefault(38, ItemStack.EMPTY).copy());
+        s.bot.setPose(EntityPose.STANDING);
+        return true;
+    }
+
     /** standing around doing nothing: hop, find another way, and if all else fails step closer */
     private void watchdog(ServerWorld w, Practice.Session s, MannequinEntity bot, Vec3d at, double flat) {
         if (time % 30 != 0 || state != State.FIGHT) return;
@@ -624,7 +795,7 @@ final class Brain {
 
     private boolean ranged(ServerWorld w, Practice.Session s, ServerPlayerEntity p, Skill skill, Vec3d at, double flat) {
         MannequinEntity bot = s.bot;
-        if (ranged.isEmpty() || s.diff == 0 || state != State.FIGHT) return false;
+        if (tech != Tech.NONE || ranged.isEmpty() || s.diff == 0 || state != State.FIGHT) return false;
         if (draw == 0) {
             if (rangedCool > 0 || flat < 7 || !canSee(w, bot, p.getEyePos())) return false;
             draw = 24 - s.diff * 5;
@@ -782,7 +953,9 @@ final class Brain {
         if (!bot.isOnGround()) {
             // a little air control, like a player holding W
             Vec3d v = bot.getVelocity();
-            bot.setVelocity(v.x + (at.x - bot.getX()) / flat * 0.02, v.y, v.z + (at.z - bot.getZ()) / flat * 0.02);
+            double ax = v.x + (at.x - bot.getX()) / flat * 0.02, az = v.z + (at.z - bot.getZ()) / flat * 0.02, now = Math.hypot(ax, az);
+            double keep = time - lastHit > 10 && now > skill.speed * 1.2 ? skill.speed * 1.2 / now : 1;
+            bot.setVelocity(ax * keep, v.y, az * keep);
             return;
         }
 
@@ -817,7 +990,7 @@ final class Brain {
         dz /= far;
 
         double speed = food > 6 ? skill.speed : skill.speed * 0.75;
-        if (buffed) speed *= 1.1;
+        if (buffed && (splash(s.kit, "swiftness"))) speed *= 1.12;
         double forward = 1, side = 0;
         if (state == State.EAT) speed *= 0.35;
         else if (!fleeing) {
@@ -832,7 +1005,8 @@ final class Brain {
             side = flat < 5.5 && s.diff > 0 ? s.strafe * (s.diff >= 2 ? 0.8 : 0.5) : 0;
         }
         if (RNG.nextInt(s.diff >= 2 ? 14 : 30) == 0) s.strafe = -s.strafe;
-        double vx = (dx * forward - dz * side) * speed, vz = (dz * forward + dx * side) * speed;
+        double length = Math.max(1, Math.hypot(forward, side)); // diagonals are not faster
+        double vx = (dx * forward - dz * side) * speed / length, vz = (dz * forward + dx * side) * speed / length;
         // don't strafe off the edge
         if (w.getBlockState(BlockPos.ofFloored(here.x + vx * 4, here.y - 1, here.z + vz * 4)).isAir()
             && w.getBlockState(BlockPos.ofFloored(here.x + vx * 4, here.y - 3, here.z + vz * 4)).isAir()) {

@@ -115,7 +115,7 @@ final class ChestMenu {
             String[] wool = {"lime_wool", "yellow_wool", "red_wool", "black_wool", "white_wool"};
             for (int i = 0; i < (e.pvp() ? 5 : 3); i++) {
                 int level = i;
-                page.add((e.pvp() ? 29 : 30) + i, wool[i], Catalog.DIFFICULTIES[i], "", diff == i, () -> mode(p, e, variant, map, level));
+                page.add((e.pvp() ? 29 : 30) + i, wool[i], Catalog.DIFFICULTIES[i], e.pvp() ? Catalog.LEVEL_HELP[i] : "", diff == i, () -> mode(p, e, variant, map, level));
             }
         }
         page.add(45, "arrow", "Back", "", false, () -> practice(p));

@@ -229,6 +229,10 @@ public final class PracticeScreen extends GradientScreen {
             }
         }
 
+        if (chosen.pvp() && Catalog.levels(chosen.id())) {
+            g.drawCenteredTextWithShadow(textRenderer, Catalog.LEVEL_HELP[Math.min(difficulty, levels - 1)], W / 2, 185, 0xFF8F93B8);
+        }
+
         button(g, "start", "START", 130, 196, 160, 28, true, () -> send("practice|" + chosen.id() + "|" + variant + ":" + map
             + "|" + Math.min(difficulty, levels - 1)));
         button(g, "stop", "Stop practice", 154, 234, 112, 18, false, () -> send("practice|stop||0"));

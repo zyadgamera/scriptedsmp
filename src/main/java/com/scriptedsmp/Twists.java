@@ -123,7 +123,7 @@ final class Twists {
             }
             if (twist.equals("wind") && age % 70 == 0) {
                 p.setVelocity((RNG.nextDouble() - 0.5) * 1.2, 0.8, (RNG.nextDouble() - 0.5) * 1.2);
-                p.velocityModified = true;
+                p.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket(p));
                 Practice.sound(p, SoundEvents.ENTITY_WIND_CHARGE_WIND_BURST.value(), 1);
             }
         }

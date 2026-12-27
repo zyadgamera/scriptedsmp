@@ -13,6 +13,13 @@ public final class Catalog {
     private static Entry pvp(String id, String title, String icon, String help, String... pairs) { return make(true, id, title, icon, help, pairs); }
 
     public static final String[] DIFFICULTIES = {"Easy", "Normal", "Hard", "God", "NPC"};
+    public static final String[] LEVEL_HELP = {
+        "Slow, misses a lot, no tricks",
+        "Fair fight: shields, heals, simple wind charge smashes",
+        "W/S-taps, pearl catches, stun slams, lunge swaps, elytra mace",
+        "Everything, side pearl catches, double smashes, instant reactions",
+        "Just stands there",
+    };
 
     public static final Entry[] MODES = {
         pvp("swordpvp", "Sword", "diamond_sword", "Diamond armour, one sword, pure timing."),
