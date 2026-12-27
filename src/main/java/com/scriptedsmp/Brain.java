@@ -994,7 +994,7 @@ final class Brain {
                 hold(s, w, "glowstone");
                 watch(bot, Vec3d.ofCenter(rail), 6);
                 bot.swingHand(Hand.MAIN_HAND, true);
-                noise(w, bot, SoundEvents.BLOCK_RESPAWN_ANCHOR_CHARGE.value(), 1);
+                noise(w, bot, SoundEvents.BLOCK_RESPAWN_ANCHOR_CHARGE, 1);
             }
             if (boomStep <= 0) {
                 Vec3d boom = Vec3d.ofCenter(rail);
