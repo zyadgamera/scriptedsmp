@@ -33,6 +33,7 @@ final class Kits {
         try (Reader in = new InputStreamReader(Kits.class.getResourceAsStream("/kits/" + name + ".json"), StandardCharsets.UTF_8)) {
             var ops = w.getRegistryManager().getOps(JsonOps.INSTANCE);
             for (Map.Entry<String, JsonElement> e : JsonParser.parseReader(in).getAsJsonObject().entrySet()) {
+                if (!e.getKey().matches("\\d+")) continue;
                 ItemStack.CODEC.parse(ops, e.getValue())
                     .resultOrPartial(error -> System.out.println("KITERROR " + name + " slot " + e.getKey() + ": " + error))
                     .ifPresent(stack -> out.put(Integer.parseInt(e.getKey()), stack));

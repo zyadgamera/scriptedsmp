@@ -744,7 +744,11 @@ final class Brain {
             if (mace && wind && flat < 5.5) options.add(Tech.SMASH);
             if (s.diff >= 2 && mace && pearl && wind && flat > 4 && flat < 22) options.add(Tech.PEARL);
             if (s.diff >= 1 && spear && flat > 4.5 && flat < 12) options.add(Tech.LUNGE);
-            if (s.diff >= 2 && mace && has(s.kit, Items.ELYTRA) && has(s.kit, Items.FIREWORK_ROCKET) && flat > 3) options.add(Tech.FLY);
+            if (s.diff >= 2 && mace && has(s.kit, Items.ELYTRA) && has(s.kit, Items.FIREWORK_ROCKET) && flat > 3) {
+                options.add(Tech.FLY); // an elytra kit should mostly fly
+                options.add(Tech.FLY);
+                options.add(Tech.FLY);
+            }
             if (options.isEmpty()) return false;
             tech = options.get(RNG.nextInt(options.size()));
             techTime = 0;

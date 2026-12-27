@@ -219,11 +219,13 @@ final class Arenas {
                 if (out == 0) continue;
                 BlockPos pos = s.center.add(dx, 0, dz);
                 int x = pos.getX(), y0 = pos.getY(), z = pos.getZ();
-                int bump = noise(Math.floorDiv(dx, 3), Math.floorDiv(dz, 3), 4) + noise(dx, dz, 2);
-                int height = out == 1 ? 4 + bump / 2 : Math.min(15, 4 + out + bump);
+                double bump = smooth(dx / 7.0, dz / 7.0) * 5; // rolling hills, not spikes
+                int height = out == 1 ? 4 + (int) (bump / 3) : (int) Math.min(14, 3 + out * 0.9 + bump);
                 if (out >= reach - 1) height -= (out - reach + 2) * 3; // falls away at the back
                 for (int y = -2; y <= height; y++) {
-                    int band = noise(dx + y * 5, dz - y * 3, 4);
+                    // rock in layers, with the odd stray block
+                    int band = noise((y + (int) (smooth(dx / 5.0, dz / 5.0) * 3)) / 2, 7, 4);
+                    if (noise(dx + y * 5, dz - y * 3, 9) == 0) band = noise(dx, dz + y, 4);
                     shell(w, s, x, y0 + y, z, y == height && out > 1 ? f.floor : cliff(f.style, band));
                 }
                 if (out == 1) for (int y = height + 1; y <= roof; y++) shell(w, s, x, y0 + y, z, Blocks.BARRIER);
@@ -235,6 +237,16 @@ final class Arenas {
                 }
             }
         }
+    }
+
+    /** noise that changes gently from one block to the next, 0 to 1 */
+    private static double smooth(double x, double z) {
+        int x0 = (int) Math.floor(x), z0 = (int) Math.floor(z);
+        double fx = x - x0, fz = z - z0;
+        fx = fx * fx * (3 - 2 * fx);
+        fz = fz * fz * (3 - 2 * fz);
+        double a = noise(x0, z0, 1000), b = noise(x0 + 1, z0, 1000), c = noise(x0, z0 + 1, 1000), d = noise(x0 + 1, z0 + 1, 1000);
+        return ((a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz) / 1000;
     }
 
     /** whatever stands on the hills: trees, or spikes of the local rock */

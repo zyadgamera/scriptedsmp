@@ -319,7 +319,7 @@ final class CustomKit {
         ItemEnchantmentsComponent now = EnchantmentHelper.getEnchantments(stack);
         int at = 9;
         for (var entry : w.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT).streamEntries().toList()) {
-            if (at >= 36) break;
+            if (at >= 27) break;
             int level = now.getLevel(entry);
             if (level == 0 && !entry.value().isAcceptableItem(stack)) continue;
             Runnable up = () -> { level(stack, entry, level + 1); saved.run(); };
@@ -344,13 +344,13 @@ final class CustomKit {
             int[] percent = {100, 75, 50, 25, 10};
             for (int i = 0; i < percent.length; i++) {
                 int left = percent[i];
-                page.add(41 + i, "anvil", "Durability " + left + "%", "", false, () -> {
+                page.add(27 + i, "anvil", "Durability " + left + "%", "", false, () -> {
                     stack.remove(DataComponentTypes.UNBREAKABLE);
                     stack.setDamage(stack.getMaxDamage() * (100 - left) / 100);
                     saved.run();
                 });
             }
-            page.add(46, "bedrock", "Unbreakable", "", stack.contains(DataComponentTypes.UNBREAKABLE), () -> {
+            page.add(32, "bedrock", "Unbreakable", "", stack.contains(DataComponentTypes.UNBREAKABLE), () -> {
                 stack.set(DataComponentTypes.UNBREAKABLE, Unit.INSTANCE);
                 saved.run();
             });
