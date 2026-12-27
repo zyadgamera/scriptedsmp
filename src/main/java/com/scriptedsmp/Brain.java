@@ -220,7 +220,8 @@ final class Brain {
         if (stack.isEmpty()) return;
         // a bare item means "whatever version of this is in the kit"
         if (stack.getEnchantments().isEmpty()) {
-            ItemStack mine = first(s.kit, i -> i.isOf(stack.getItem()));
+            var item = stack.getItem();
+            ItemStack mine = first(s.kit, i -> i.isOf(item));
             if (!mine.isEmpty()) stack = mine;
         }
         equip(s.bot, stack);
