@@ -1,0 +1,60 @@
+[01:11:02] [Test thread/INFO] (Minecraft) [STDOUT]: PTEST world closed cleanly
+[01:11:03] [Render thread/INFO] (Minecraft) Loaded 1470 recipes
+[01:11:03] [Render thread/INFO] (Minecraft) Loaded 1584 advancements
+[01:11:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.MessageScreen@5f80f665
+[01:11:03] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 65 new biomes in 350.0 μs
+[01:11:03] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11
+[01:11:03] [Server thread/INFO] (Minecraft) Generating keypair
+[01:11:03] [Server thread/INFO] (Minecraft) Loading 64 persistent chunks...
+[01:11:03] [Server thread/INFO] (Minecraft) Preparing spawn area: 8%
+[01:11:03] [Server thread/INFO] (VexBot-Settings) [VexBot] Settings loaded from /home/runner/work/scriptedsmp/scriptedsmp/build/run/clientGameTest/vexbot_settings.json
+[01:11:03] [Server thread/INFO] (vexbot) [VexBot] loaded 0 path(s)
+[01:11:03] [Server thread/INFO] (vexbot) [VexBot] No voice line clips yet. Put .ogg files in vexbot_voicelines/spawn, fight, kill, death, totem_pop or heal, then /vexbot voicelines reload.
+[01:11:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@78f5977
+[01:11:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@78f5977
+[01:11:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@78f5977
+[01:11:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@78f5977
+[01:11:03] [Server thread/INFO] (Minecraft) Loading 0 chunks for player spawn...
+[01:11:03] [Server thread/INFO] (Minecraft) Time elapsed: 455 ms
+[01:11:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@78f5977
+[01:11:03] [Server thread/INFO] (Minecraft) Player0[local:E:0f2471e5] logged in with entity id 10 at (3000000.5, 231.0, 2999994.5)
+[01:11:04] [Server thread/INFO] (Minecraft) Player0 joined the game
+[01:11:04] [Server thread/INFO] (Minecraft) Changing view distance to 8, from 10
+[01:11:04] [Server thread/INFO] (Minecraft) Changing simulation distance to 12, from 0
+[01:11:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@78f5977
+[01:11:04] [Render thread/INFO] (Minecraft) Loaded 23 advancements
+[01:11:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: null
+[01:11:04] [Server thread/INFO] (Minecraft) Saving and pausing game...
+[01:11:04] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[01:11:04] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[01:11:04] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[01:11:07] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST after rejoin (expect own stuff back) | pos=3.5,-60.0,9.5 held=minecraft:diamond glide=false ground=true | nosession items=2 slot0=7 minecraft:diamond mode=SURVIVAL
+[01:11:07] [Server thread/INFO] (Minecraft) Player0 lost connection: Disconnected
+[01:11:07] [Server thread/INFO] (Minecraft) Player0 left the game
+[01:11:07] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[01:11:08] [Server thread/INFO] (Minecraft) Stopping server
+[01:11:08] [Server thread/INFO] (Minecraft) Saving players
+[01:11:08] [Server thread/INFO] (Minecraft) Saving worlds
+[01:11:08] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[01:11:08] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[01:11:08] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[01:11:08] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (New World): All chunks are saved
+[01:11:08] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[01:11:08] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[01:11:08] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage: All dimensions are saved
+[01:11:08] [Render thread/ERROR] (Minecraft) ########## GL ERROR ##########
+[01:11:08] [Render thread/ERROR] (Minecraft) @ Render
+[01:11:08] [Render thread/ERROR] (Minecraft) 65547: X11: Standard cursor shape unavailable
+[01:11:08] [Render thread/INFO] (Minecraft) Stopping!
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_4-1798420147455.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/scriptedsmp/scriptedsmp/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.0/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 2m 8s
+11 actionable tasks: 10 executed, 1 up-to-date

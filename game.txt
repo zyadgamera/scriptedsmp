@@ -1,0 +1,38 @@
+[01:10:14] [main/WARN] (FabricLoader/Mixin) Error loading class: dev/emi/trinkets/data/EntitySlotLoader (java.lang.ClassNotFoundException: dev/emi/trinkets/data/EntitySlotLoader)
+[01:10:23] [Render thread/ERROR] (Minecraft) Illegal option value 0 for Anisotropic Filtering
+[01:10:25] [Download-1/INFO] (Minecraft) Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC
+[01:10:25] [Render thread/ERROR] (Minecraft) Error while loading the narrator
+com.mojang.text2speech.Narrator$InitializeException: Failed to load library flite
+Caused by: java.lang.UnsatisfiedLinkError: Unable to load library 'flite':
+	Suppressed: java.io.IOException: Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/scriptedsmp/scriptedsmp/build/classes/java/gametest:/home/runner/work/scriptedsmp/scriptedsmp/build/resources/gametest:/home/runner/.gradle/caches/fabric-loom/1.21.11/net.fabricmc.yarn.1_21_11.1.21.11+build.3-v2/mappings.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm/9.10.1/ada2141c0cc52ee8f5c48cd5fa4ce0e794f22236/asm-9.10.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-analysis/9.10.1/8d49f14d51f632cb1d87c88d1ceaf50db0d8af1b/asm-a
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+[01:10:29] [Render thread/ERROR] (Minecraft) Error starting SoundSystem. Turning off sounds & music
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+java.lang.IllegalStateException: Failed to open OpenAL device
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+[01:10:30] [IO-Worker-1/INFO] (Minecraft) Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC
+[01:10:37] [Render thread/INFO] (vexbot) [VexBot] non-official mods that touch VexBot: [Found[id=scriptedsmp, name=ScriptedSMP]]
+[01:10:43] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST before | pos=3.5,-60.0,9.5 held=minecraft:diamond glide=false ground=false | nosession items=2 slot0=7 minecraft:diamond mode=SURVIVAL
+[01:10:43] [Test thread/INFO] (Minecraft) [STDOUT]: PTEST ==== bot death
+[01:10:44] [Render thread/INFO] (Minecraft) [System] [CHAT] Sword  -  F resets  [Menu] [Stop]
+[01:10:46] [Render thread/INFO] (Minecraft) [System] [CHAT] PracticeBot0 joined the game
+[01:10:51] [Render thread/INFO] (Minecraft) [System] [CHAT] PracticeBot0 was slain by Player0
+[01:10:51] [Render thread/INFO] (Minecraft) [System] [CHAT] PracticeBot0 left the game
+[01:10:52] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST killed: wins=1 botThere=false
+[01:10:57] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST next round: wins=1 botThere=false engaged=false
+[01:10:57] [Render thread/INFO] (Minecraft) [System] [CHAT] Player0 has made the advancement [Diamonds!]
+[01:10:57] [Render thread/INFO] (Minecraft) [System] [CHAT] PracticeBot0 joined the game
+[01:10:58] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST after stop, players online=2
+[01:10:58] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST after stop | pos=3.5,-60.0,9.5 held=minecraft:diamond glide=false ground=true | nosession items=2 slot0=7 minecraft:diamond mode=SURVIVAL
+[01:10:58] [Render thread/INFO] (Minecraft) [System] [CHAT] Sword Combo  -  F resets  [Menu] [Stop]
+[01:11:02] [Test thread/INFO] (Minecraft) [STDOUT]: PTEST world closed cleanly
+[01:11:07] [Server thread/INFO] (Minecraft) [STDOUT]: PTEST after rejoin (expect own stuff back) | pos=3.5,-60.0,9.5 held=minecraft:diamond glide=false ground=true | nosession items=2 slot0=7 minecraft:diamond mode=SURVIVAL
+[01:11:08] [Render thread/ERROR] (Minecraft) ########## GL ERROR ##########
+[01:11:08] [Render thread/ERROR] (Minecraft) @ Render
+[01:11:08] [Render thread/ERROR] (Minecraft) 65547: X11: Standard cursor shape unavailable
+BUILD SUCCESSFUL in 2m 8s
