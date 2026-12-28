@@ -293,13 +293,6 @@ final class CustomKit {
                 main(p, -1);
             });
         }
-        page.add(42, "hopper", "Copy my inventory", "Makes this kit match what you're carrying", false, () -> {
-            Map<Integer, ItemStack> copy = new LinkedHashMap<>();
-            for (int i = 0; i <= 40; i++) if (!p.getInventory().getStack(i).isEmpty()) copy.put(i, p.getInventory().getStack(i).copy());
-            if (!copy.isEmpty()) put(p, copy);
-            main(p, -1);
-        });
-        page.add(44, "diamond_sword", "Duel a friend", "You both get this exact kit", true, () -> friends(p));
         page.add(45, "arrow", "Back", "", false, () -> main(p, -1));
         page.show(p, "My kits (new ones start empty)");
     }
@@ -310,13 +303,6 @@ final class CustomKit {
             int c = i;
             page.add(20 + i, ICONS[i], CATEGORIES[i], "", false, () -> browse(p, c, 0, into));
         }
-        page.add(42, "hopper", "Copy my inventory", "Makes this kit match what you're carrying", false, () -> {
-            Map<Integer, ItemStack> copy = new LinkedHashMap<>();
-            for (int i = 0; i <= 40; i++) if (!p.getInventory().getStack(i).isEmpty()) copy.put(i, p.getInventory().getStack(i).copy());
-            if (!copy.isEmpty()) put(p, copy);
-            main(p, -1);
-        });
-        page.add(44, "diamond_sword", "Duel a friend", "You both get this exact kit", true, () -> friends(p));
         page.add(45, "arrow", "Back", "", false, () -> main(p, -1));
         page.show(p, "Add an item");
     }
@@ -392,13 +378,6 @@ final class CustomKit {
                 saved.run();
             });
         }
-        page.add(42, "hopper", "Copy my inventory", "Makes this kit match what you're carrying", false, () -> {
-            Map<Integer, ItemStack> copy = new LinkedHashMap<>();
-            for (int i = 0; i <= 40; i++) if (!p.getInventory().getStack(i).isEmpty()) copy.put(i, p.getInventory().getStack(i).copy());
-            if (!copy.isEmpty()) put(p, copy);
-            main(p, -1);
-        });
-        page.add(44, "diamond_sword", "Duel a friend", "You both get this exact kit", true, () -> friends(p));
         page.add(45, "arrow", "Back", "", false, () -> main(p, -1));
         page.add(49, "chest", "Swap for another item", "", false, () -> categories(p, slot));
         page.add(53, "barrier", "Remove", "", false, () -> { own.remove(slot); put(p, own); main(p, -1); });
@@ -424,13 +403,6 @@ final class CustomKit {
                 });
             }
         }
-        page.add(42, "hopper", "Copy my inventory", "Makes this kit match what you're carrying", false, () -> {
-            Map<Integer, ItemStack> copy = new LinkedHashMap<>();
-            for (int i = 0; i <= 40; i++) if (!p.getInventory().getStack(i).isEmpty()) copy.put(i, p.getInventory().getStack(i).copy());
-            if (!copy.isEmpty()) put(p, copy);
-            main(p, -1);
-        });
-        page.add(44, "diamond_sword", "Duel a friend", "You both get this exact kit", true, () -> friends(p));
         page.add(45, "arrow", "Back", "", false, () -> main(p, -1));
         page.show(p, "Maxed armour");
     }
@@ -457,13 +429,6 @@ final class CustomKit {
                 main(p, -1);
             });
         }
-        page.add(42, "hopper", "Copy my inventory", "Makes this kit match what you're carrying", false, () -> {
-            Map<Integer, ItemStack> copy = new LinkedHashMap<>();
-            for (int i = 0; i <= 40; i++) if (!p.getInventory().getStack(i).isEmpty()) copy.put(i, p.getInventory().getStack(i).copy());
-            if (!copy.isEmpty()) put(p, copy);
-            main(p, -1);
-        });
-        page.add(44, "diamond_sword", "Duel a friend", "You both get this exact kit", true, () -> friends(p));
         page.add(45, "arrow", "Back", "", false, () -> main(p, -1));
         page.show(p, "Presets");
     }
@@ -532,13 +497,6 @@ final class CustomKit {
                 main(p, -1);
             });
         }
-        page.add(42, "hopper", "Copy my inventory", "Makes this kit match what you're carrying", false, () -> {
-            Map<Integer, ItemStack> copy = new LinkedHashMap<>();
-            for (int i = 0; i <= 40; i++) if (!p.getInventory().getStack(i).isEmpty()) copy.put(i, p.getInventory().getStack(i).copy());
-            if (!copy.isEmpty()) put(p, copy);
-            main(p, -1);
-        });
-        page.add(44, "diamond_sword", "Duel a friend", "You both get this exact kit", true, () -> friends(p));
         page.add(45, "arrow", "Back", "", false, () -> main(p, -1));
         if (pageNo > 0) page.add(48, "paper", "Previous page", "", false, () -> vexbot(p, pageNo - 1));
         if ((pageNo + 1) * 45 < files.size()) page.add(50, "paper", "Next page", "", false, () -> vexbot(p, pageNo + 1));
