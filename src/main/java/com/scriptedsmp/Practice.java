@@ -281,7 +281,7 @@ public final class Practice {
     static void init() {
         VexFight.init();
         ServerTickEvents.END_SERVER_TICK.register(Practice::tick);
-        ServerTickEvents.END_SERVER_TICK.register(server -> { if (server.getTicks() % 100 == 99) VexFight.sweepStrays(server); });
+        ServerTickEvents.END_SERVER_TICK.register(server -> { if (server.getTicks() % 20 == 19) VexFight.sweepStrays(server); });
         ServerLifecycleEvents.SERVER_STARTED.register(server -> { SPOTS.clear(); DIRTY.clear(); });
         // a bot left behind by a crash is removed as soon as its chunk loads
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
