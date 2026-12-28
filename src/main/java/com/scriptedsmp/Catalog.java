@@ -33,7 +33,7 @@ public final class Catalog {
 
         pvp("crystalpvp", "Crystal PvP", "end_crystal", "Obsidian, crystals, anchors, totems. Ground breaks."),
         pvp("creeper", "Creeper PvP", "creeper_spawn_egg", "Spawn creepers and knock them into each other."),
-        pvp("trident", "Trident PvP", "trident", "Riptide, water buckets, ice and webs."),
+        pvp("trident", "Trident PvP", "trident", "Impaling and Riptide tridents, water, sponges, pufferfish."),
         pvp("mole", "Mole PvP", "diamond_shovel", "Dig under them. The whole floor breaks."),
         pvp("kit", "Kit Fights", "anvil", "Lots of community kits, or your own.", "mace", "Mace", "netherite", "Netherite", "diamond", "Diamond",
             "smpclassic", "SMP Classic", "lifesteal", "Lifesteal", "macelifesteal", "Mace Lifesteal", "cartmace", "Cart Mace", "proelix", "Proelix",

@@ -149,6 +149,7 @@ public final class Duels {
         Practice.Session s = new Practice.Session();
         s.mode = kit;
         s.variant = variant;
+        s.kitOwner = a.getUuid(); // a custom kit is the challenger's, for both of you
         s.twist = Twists.of(a.getUuid()); // the challenger picks the rules
         s.slot = 40;
         for (boolean taken = true; taken; ) {
@@ -184,6 +185,10 @@ public final class Duels {
             say(p, "Duel on " + s.map + ". /duel leave to give up.", Formatting.AQUA);
         }
         MATCHES.add(match);
+    }
+
+    static List<Practice.Session> arenas() {
+        return MATCHES.stream().map(m -> m.arena).toList();
     }
 
     static void init() {

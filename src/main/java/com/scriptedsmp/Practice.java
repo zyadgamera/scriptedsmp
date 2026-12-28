@@ -144,7 +144,9 @@ public final class Practice {
         int settled;                       // mlg: ticks since reaching the ground
         String mlg = "water";              // mlg: the item for this round
         final List<String> queue = new ArrayList<>(); // random mlg: what is still to come
-        final Brain brain = new Brain();
+        boolean dressed, engaged;          // vexbot: has its kit / is allowed to fight
+        int spawnWait;
+        UUID kitOwner;                     // friend duels: whose custom kit both use
         int strafe = 1, wins, losses;
         String map = "classic";
         int arena = 13;                    // half the width of the floor
@@ -156,7 +158,7 @@ public final class Practice {
         int litAt = -1;
         int slot;
         BlockPos center;                   // floor block in the middle of the arena
-        MannequinEntity bot;
+        LivingEntity bot;                  // a VexBot in fights, a mannequin in drills
         Vec3d anchor;                      // where the bot belongs
         final Map<BlockPos, BlockState> built = new HashMap<>();   // every block of the map
         final Set<BlockPos> floor = new HashSet<>();                // the parts you stand and place on
@@ -278,6 +280,7 @@ public final class Practice {
 
     static void init() {
         ServerTickEvents.END_SERVER_TICK.register(Practice::tick);
+        ServerTickEvents.END_SERVER_TICK.register(server -> { if (server.getTicks() % 100 == 99) VexFight.sweepStrays(server); });
         ServerLifecycleEvents.SERVER_STARTED.register(server -> { SPOTS.clear(); DIRTY.clear(); });
         // a bot left behind by a crash is removed as soon as its chunk loads
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
@@ -292,6 +295,11 @@ public final class Practice {
             }
             if (entity instanceof ServerPlayerEntity p && SESSIONS.containsKey(p.getUuid())) {
                 Session s = SESSIONS.get(p.getUuid());
+                // boxing counts the bot's punches
+                if (s.mode == Mode.BOXING && s.bot != null && source.getAttacker() == s.bot && s.age - s.popped >= 10) {
+                    s.popped = s.age;
+                    punch(p, p.getEntityWorld().getServer().getOverworld(), s, false);
+                }
                 // mlg: nothing hurts, but a fall that would have killed you counts as a splat
                 if (s.mode == Mode.MLG && source.isIn(DamageTypeTags.IS_FALL) && amount >= p.getMaxHealth()) s.splat = true;
                 if (setting(p.getUuid(), "god")) return false;
@@ -315,7 +323,14 @@ public final class Practice {
                 return false;
             }
             for (Session s : SESSIONS.values()) {
-                if (s.bot == entity) { s.bot.setHealth(s.bot.getMaxHealth()); return false; }
+                if (s.bot != entity) continue;
+                if (VexFight.uses(s)) {
+                    if (ScriptedSmp.hasTotem((ServerPlayerEntity) s.bot)) return true;
+                    VexFight.botDied(s);
+                    return false;
+                }
+                s.bot.setHealth(s.bot.getMaxHealth());
+                return false;
             }
             return true;
         });
@@ -775,7 +790,8 @@ public final class Practice {
         } catch (Throwable t) {
             t.printStackTrace();
         }
-        if (s.bot != null) s.bot.discard();
+        if (VexFight.uses(s)) VexFight.remove(server, s);
+        else if (s.bot != null) s.bot.discard();
         for (long[] c : s.forced) w.setChunkForced((int) c[0], (int) c[1], false);
         if (s.was != null) server.setDifficulty(s.was, true);
     }
@@ -802,7 +818,7 @@ public final class Practice {
 
     // ------------------------------------------------------------------ bot
     static void spawnBot(ServerWorld w, Session s) {
-        if (!s.mode.hasBot()) return;
+        if (!s.mode.hasBot() || VexFight.uses(s)) return;
         MannequinEntity bot = EntityType.MANNEQUIN.create(w, SpawnReason.COMMAND);
         if (bot == null) throw new IllegalStateException("couldn't create the bot");
         NbtCompound nbt = new NbtCompound();
@@ -844,14 +860,14 @@ public final class Practice {
     }
 
     /** the bot wears exactly what your kit has */
-    static void dressBot(ServerWorld w, Session s, MannequinEntity bot) {
+    static void dressBot(ServerWorld w, Session s, LivingEntity bot) {
         EquipmentSlot[] armour = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
         for (int i = 0; i < 4; i++) bot.equipStack(armour[i], s.kit.getOrDefault(36 + i, ItemStack.EMPTY).copy());
-        ItemStack weapon = Brain.weapon(s.kit, s.mode == Mode.AXE);
+        ItemStack weapon = weapon(s.kit, s.mode == Mode.AXE);
         bot.equipStack(EquipmentSlot.MAINHAND, weapon.copy());
         ItemStack off = s.kit.getOrDefault(40, ItemStack.EMPTY);
-        bot.equipStack(EquipmentSlot.OFFHAND, Brain.has(s.kit, Items.SHIELD) ? redShield() : off.copy());
-        if (Brain.crystalFight(s)) {
+        bot.equipStack(EquipmentSlot.OFFHAND, has(s.kit, Items.SHIELD) ? redShield() : off.copy());
+        if (s.mode == Mode.CRYSTALPVP) {
             ItemStack totems = new ItemStack(Items.TOTEM_OF_UNDYING);
             totems.set(DataComponentTypes.MAX_STACK_SIZE, 99);
             totems.setCount(99);
@@ -860,13 +876,31 @@ public final class Practice {
         Twists.apply(bot, s.twist);
     }
 
+    static java.util.Collection<Session> allSessions() {
+        List<Session> all = new ArrayList<>(SESSIONS.values());
+        all.addAll(Duels.arenas());
+        return all;
+    }
+
+    static boolean has(Map<Integer, ItemStack> kit, net.minecraft.item.Item item) {
+        return kit.values().stream().anyMatch(stack -> stack.isOf(item));
+    }
+
+    /** what the training dummy holds */
+    static ItemStack weapon(Map<Integer, ItemStack> kit, boolean axeMode) {
+        for (ItemStack stack : kit.values()) if (stack.isIn(axeMode ? ItemTags.AXES : ItemTags.SWORDS)) return stack;
+        return kit.getOrDefault(0, ItemStack.EMPTY);
+    }
+
     static boolean shields(Session s) {
         return s.mode == Mode.STUNSLAM || s.mode == Mode.STUNWEB || (s.hard && (s.mode == Mode.DIVEBOMB || s.mode == Mode.LUNGEMACE));
     }
 
     static void placeBot(Session s) {
         if (s.bot == null) return;
-        s.bot.refreshPositionAndAngles(s.anchor.x, s.anchor.y, s.anchor.z, s.bot.getYaw(), s.bot.getPitch());
+        if (s.bot instanceof ServerPlayerEntity b) {
+            b.teleport((ServerWorld) b.getEntityWorld(), s.anchor.x, s.anchor.y, s.anchor.z, Set.of(), 180, 0, true);
+        } else s.bot.refreshPositionAndAngles(s.anchor.x, s.anchor.y, s.anchor.z, s.bot.getYaw(), s.bot.getPitch());
         s.bot.setVelocity(Vec3d.ZERO);
     }
 
@@ -879,13 +913,21 @@ public final class Practice {
 
     /** Returns whether the hit should really land on the bot. It can never die. */
     static boolean botDamaged(Session s, DamageSource source, float amount) {
-        if (s.npc() && s.mode.duel()) { s.brain.lastHit = -100; }
+        if (VexFight.uses(s)) { // a real player: vanilla rules, but only while the round is on
+            if (s.layout > 0 || s.resetIn > 0 || s.done) return false;
+            if (source.getAttacker() instanceof ServerPlayerEntity p && p.getUuid().equals(s.player)) {
+                if (s.mode == Mode.BOXING && s.age - s.lastBoom >= 10) {
+                    s.lastBoom = s.age;
+                    punch(p, (ServerWorld) p.getEntityWorld(), s, true);
+                }
+            }
+            return true;
+        }
         ServerWorld w = (ServerWorld) s.bot.getEntityWorld();
         ServerPlayerEntity p = w.getServer().getPlayerManager().getPlayer(s.player);
         if (p == null) return false;
 
         if (source.isIn(DamageTypeTags.IS_EXPLOSION)) {
-            if (s.mode.duel() && !s.npc() && s.layout == 0) s.brain.blast(p, w, s, amount);
             if (s.mode.boom() && s.resetIn == 0 && s.layout == 0) {
                 if (s.mode != Mode.CART) w.sendEntityStatus(s.bot, (byte) 35); // pop
                 exploded(p, s);
@@ -893,7 +935,7 @@ public final class Practice {
             return false;
         }
         if (source.getAttacker() != p || s.layout > 0) return false;
-        if (s.mode.duel()) return s.brain.hit(p, w, s, source, amount);
+        if (s.mode.duel()) return true; // the standing dummy
         if (s.mode == Mode.BOW) {
             if (source.getSource() != p && !s.done && s.resetIn == 0) {
                 source.getSource().discard();
@@ -1156,7 +1198,7 @@ public final class Practice {
         s.landed = false;
         s.settled = 0;
         s.cartWait = 0;
-        s.brain.reset(s);
+        s.dressed = false; // vexbot: copy your kit again
         s.again = 0;
         s.clock = s.mode.limit();
         s.popAt = s.popped = 0;
@@ -1193,7 +1235,7 @@ public final class Practice {
             s.anchor = new Vec3d(s.center.getX() + 0.5, FLOOR + 1, s.center.getZ() + Arenas.CAVE_SPAWN + 0.5);
         }
         if (s.variant.equals("custom")) s.kit = Kits.load(w, "custom", s.player);
-        if (s.mode.duel() && s.bot != null) dressBot(w, s, s.bot);
+        if (s.mode.duel() && s.npc() && s.bot != null) dressBot(w, s, s.bot);
         placeBot(s);
         raiseShield(s, shields(s) && !s.mode.lunge()); // lunge: not until you start
         if (s.mode == Mode.MLG) {
@@ -1277,7 +1319,7 @@ public final class Practice {
         String file = Kits.name(s.mode, s.variant);
         if (file != null) {
             if (file.equals("custom")) { // exactly as you built it
-                Kits.load(w, file, p.getUuid()).forEach((slot, stack) -> inv.setStack(slot, stack.copy()));
+                Kits.load(w, file, s.kitOwner != null ? s.kitOwner : p.getUuid()).forEach((slot, stack) -> inv.setStack(slot, stack.copy()));
                 p.playerScreenHandler.sendContentUpdates();
                 return;
             }
@@ -1489,7 +1531,7 @@ public final class Practice {
         refill(p, s);
         if (s.lived % 5 == 0) for (ItemEntity item : w.getEntitiesByClass(ItemEntity.class, box(s), e -> !s.mode.duel() || e.getItemAge() > 200)) item.discard();
 
-        if (s.mode.hasBot()) {
+        if (s.mode.hasBot() && !VexFight.uses(s)) {
             if (s.bot == null || s.bot.isRemoved()) spawnBot(w, s);
             s.bot.setHealth(s.bot.getMaxHealth());
             if (!s.mode.duel() || s.npc()) s.bot.extinguish(); // in a duel, fire and lava count
@@ -1776,10 +1818,11 @@ public final class Practice {
 
     /** Looks at the closest player, stays where it belongs, and wanders a little in easy divebomb. */
     static void moveBot(ServerWorld w, Session s) {
-        MannequinEntity bot = s.bot;
+        if (VexFight.uses(s)) { VexFight.tick(w, s); return; }
+        LivingEntity bot = s.bot;
         if (bot == null) return;
         if (s.mode.duel()) {
-            s.brain.tick(w, s);
+            placeBot(s);
         } else if (s.mode == Mode.SWORD || s.mode == Mode.RUSH || s.mode == Mode.STUNWEB) {
             // real knockback; only brought back if it is knocked off or too far away
             Vec3d at = new Vec3d(bot.getX(), bot.getY(), bot.getZ());
@@ -1802,7 +1845,7 @@ public final class Practice {
             placeBot(s);
         }
 
-        PlayerEntity near = s.mode.duel() && !s.npc() ? null : w.getClosestPlayer(bot, 128);
+        PlayerEntity near = w.getClosestPlayer(bot, 128);
         if (near != null) {
             double x = near.getX() - bot.getX(), z = near.getZ() - bot.getZ();
             double y = near.getEyeY() - bot.getEyeY();
