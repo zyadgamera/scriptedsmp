@@ -241,6 +241,7 @@ final class CustomKit {
         }
         page.add(41, "book", "Left click: edit", "Right click: move it", false, null);
         page.add(43, "writable_book", "My kits", "Now: " + nameOf(p.getUuid(), active(p.getUuid())), false, () -> kits(p));
+        page.add(45, "arrow", "Back", "", false, () -> ChestMenu.practice(p));
         page.add(42, "hopper", "Copy my inventory", "Makes this kit match what you're carrying", false, () -> {
             Map<Integer, ItemStack> copy = new LinkedHashMap<>();
             for (int i = 0; i <= 40; i++) if (!p.getInventory().getStack(i).isEmpty()) copy.put(i, p.getInventory().getStack(i).copy());
@@ -248,7 +249,6 @@ final class CustomKit {
             main(p, -1);
         });
         page.add(44, "diamond_sword", "Duel a friend", "You both get this exact kit", true, () -> friends(p));
-        page.add(45, "arrow", "Back", "", false, () -> ChestMenu.practice(p));
         page.add(46, "chest", "Add items", "Everything usable in PvP", false, () -> categories(p, -1));
         page.add(47, "bookshelf", "Presets", "Start from an existing kit", true, () -> presets(p, 0));
         page.add(48, "enchanted_book", "VexBot kits", "Every kit in your vexbot_kits folder", true, () -> vexbot(p, 0));
