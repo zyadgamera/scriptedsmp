@@ -279,6 +279,7 @@ public final class Practice {
     static final List<Entity> STRAYS = new ArrayList<>();
 
     static void init() {
+        VexFight.init();
         ServerTickEvents.END_SERVER_TICK.register(Practice::tick);
         ServerTickEvents.END_SERVER_TICK.register(server -> { if (server.getTicks() % 100 == 99) VexFight.sweepStrays(server); });
         ServerLifecycleEvents.SERVER_STARTED.register(server -> { SPOTS.clear(); DIRTY.clear(); });

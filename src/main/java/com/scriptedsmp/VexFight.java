@@ -4,6 +4,7 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -15,6 +16,7 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.GameMode;
 import vexbot.BotSettings;
 import vexbot.DifficultyParams;
+import vexbot.api.VexBotEvents;
 import vexbot.bot.BotManager;
 import vexbot.kit.KitManager;
 
@@ -93,10 +95,10 @@ final class VexFight {
             s.engaged = false;
             // wait for the map, then ask VexBot for a player; it joins a few ticks later
             if (!s.lit || s.spawnWait-- > 0) return;
-            s.spawnWait = 100;
+            boolean leaving = BotManager.isTrackedBotName(name); // the old one hasn't gone yet
+            s.spawnWait = leaving ? 10 : 60;
             Vec3d at = s.anchor;
-            if (!BotManager.isTrackedBotName(name)
-                && !BotManager.spawn(server, name, at.x, at.y, at.z, 180, 0, "minecraft:overworld")) {
+            if (!leaving && !BotManager.spawn(server, name, at.x, at.y, at.z, 180, 0, "minecraft:overworld")) {
                 Practice.bar(p, "VexBot couldn't spawn the bot: " + BotManager.lastSpawnFailure(), Formatting.RED);
             }
             return;
@@ -125,6 +127,7 @@ final class VexFight {
             bot.getHungerManager().setFoodLevel(17);
             bot.getHungerManager().setSaturationLevel(0);
         }
+        tridentStab(s, p, bot);
         if (s.mode == Practice.Mode.CREEPER && s.age % (110 - s.diff * 20) == 0) creeper(w, bot, p);
     }
 
@@ -146,6 +149,34 @@ final class VexFight {
         bot.extinguish();
         Practice.placeBot(s);
         s.dressed = true;
+    }
+
+    /** VexBot only melees with swords, axes, maces and spears, so a trident-only kit needs help */
+    private static void tridentStab(Practice.Session s, ServerPlayerEntity p, ServerPlayerEntity bot) {
+        if (s.age % (18 - s.diff * 2) != 0 || bot.distanceTo(p) > 3 || bot.isUsingItem() || !bot.canSee(p)) return;
+        var inv = bot.getInventory();
+        int trident = -1;
+        for (int i = 0; i < inv.size(); i++) {
+            ItemStack item = inv.getStack(i);
+            if (item.isIn(ItemTags.SWORDS) || item.isIn(ItemTags.AXES) || item.isOf(Items.MACE)) return;
+            if (i < 9 && trident < 0 && item.isOf(Items.TRIDENT)) trident = i;
+        }
+        if (trident < 0) return;
+        inv.setSelectedSlot(trident);
+        bot.attack(p);
+        bot.swingHand(Hand.MAIN_HAND, true);
+    }
+
+    static void init() {
+        // the normal way a death is stopped is in Practice; this catches any death that gets past it
+        VexBotEvents.registerDeathListener((dead, killer) -> {
+            for (Practice.Session s : Practice.allSessions()) {
+                if (s.bot != dead) continue;
+                dead.getInventory().clear(); // nothing to drop
+                botDied(s);
+                s.spawnWait = 20;
+            }
+        });
     }
 
     /** VexBot doesn't know creeper pvp, so throwing the eggs is done here */
